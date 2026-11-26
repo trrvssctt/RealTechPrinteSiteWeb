@@ -74,6 +74,7 @@ import {
   Minus,
   X,
   TrendingUp,
+  HandCoins,
   Pencil,
 } from "lucide-react";
 
@@ -695,8 +696,14 @@ const Orders = () => {
     const pending     = orders.filter(o => o.status === 'pending').length;
     const in_progress = orders.filter(o => o.status === 'in_progress').length;
     const completed   = completedOrders.length;
+    // À recouvrer : commandes non annulées ayant déjà reçu un versement mais pas encore soldées
+    const toRecoverOrders = orders.filter(o => {
+      const paid = Number(o.amount_paid) || 0;
+      return o.status !== 'cancelled' && paid > 0 && paid < (Number(o.total_amount) || 0);
+    });
+    const toRecover = toRecoverOrders.reduce((sum, o) => sum + (Number(o.total_amount) || 0) - (Number(o.amount_paid) || 0), 0);
 
-    return { total, revenue, revenueProduits, revenueServices, gainReel, gainEstime, pending, in_progress, completed };
+    return { total, revenue, revenueProduits, revenueServices, gainReel, gainEstime, pending, in_progress, completed, toRecover, toRecoverCount: toRecoverOrders.length };
   }, [orders]);
 
   // Pagination calculations
@@ -1500,17 +1507,19 @@ const formatDate = (dateString: string) => {
           </CardContent>
         </Card>
         )}
-        {!isEmployee && calculateTotals.gainReel !== 0 && (
+        {!isEmployee && (
         <Card className="border-0 shadow-sm bg-gradient-to-br from-teal-50 to-teal-100/50">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs font-medium text-teal-600/80 uppercase tracking-wide">Gain réel</p>
-                <p className="text-2xl font-bold text-teal-900 mt-0.5">{formatCurrency(calculateTotals.gainReel)}</p>
-                <p className="text-xs text-teal-600/60 mt-0.5">bénéfice net</p>
+                <p className="text-xs font-medium text-teal-600/80 uppercase tracking-wide">À recouvrer</p>
+                <p className="text-2xl font-bold text-teal-900 mt-0.5">{formatCurrency(calculateTotals.toRecover)}</p>
+                <p className="text-xs text-teal-600/60 mt-0.5">
+                  {calculateTotals.toRecoverCount} commande{calculateTotals.toRecoverCount > 1 ? 's' : ''} avec acompte versé
+                </p>
               </div>
               <div className="w-10 h-10 rounded-xl bg-teal-500/15 flex items-center justify-center">
-                <TrendingUp className="h-5 w-5 text-teal-600" />
+                <HandCoins className="h-5 w-5 text-teal-600" />
               </div>
             </div>
           </CardContent>
