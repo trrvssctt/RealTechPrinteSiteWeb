@@ -30,6 +30,9 @@ const adminInvoicesRouter = require('./routes/adminInvoices');
 const funnelsRouter = require('./routes/funnels');
 const adminFunnelsRouter = require('./routes/adminFunnels');
 const { expireReservations } = require('./services/funnelService');
+const adminWhatsappRouter = require('./routes/adminWhatsapp');
+const whatsappService = require('./services/whatsappService');
+const { sendDailyBusinessReport } = require('./services/dailyBusinessReport');
 const uploadsRouter = require('./routes/uploads');
 
 const cron = require('node-cron');
@@ -177,6 +180,7 @@ app.use('/api/admin/agent',   adminAgentRouter);
 app.use('/api/admin/invoices', adminInvoicesRouter);
 app.use('/api/funnels', funnelsRouter);
 app.use('/api/admin/funnels', adminFunnelsRouter);
+app.use('/api/admin/whatsapp', adminWhatsappRouter);
 
 // ─── Rapport journalier automatique à 22h00 ────────────────────────────────
 // Route manuelle pour forcer le rapport (admin ou employé ; l'envoi part toujours vers l'adresse configurée)
@@ -193,7 +197,16 @@ app.post('/api/admin/rapport-journalier/envoyer', adminOrEmployeeAuth, async (re
 });
 
 // Cron : chaque jour à 22h00 (heure serveur)
+// 22 h : « Point du jour » en PDF sur WhatsApp (session émulée, Admin › WhatsApp).
+// Si WhatsApp n'est pas connecté, repli sur l'ancien rapport Excel envoyé via n8n.
 cron.schedule('0 22 * * *', async () => {
+  try {
+    const r = await sendDailyBusinessReport();
+    if (r.ok || r.skipped) return;
+    console.warn('[PointDuJour] Repli sur le rapport Excel via n8n :', r.error);
+  } catch (err) {
+    console.error('[PointDuJour] Erreur cron 22h00 :', err);
+  }
   try {
     await generateAndSendDailyReport();
   } catch (err) {
@@ -224,4 +237,6 @@ app.use((err, req, res, next) => {
 
 app.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);
+  // Reprend la session WhatsApp déjà appairée (rapport de 22 h)
+  if (process.env.WHATSAPP_DISABLED !== '1') whatsappService.autoStart();
 });

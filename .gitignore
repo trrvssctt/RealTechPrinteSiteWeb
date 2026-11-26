@@ -6,6 +6,9 @@ setup_env_cmd.txt
 mise_a_jour.sh
 identifiant_mail.txt
 
+# Session WhatsApp du rapport de 22 h (clés de l'appareil lié) — jamais dans git
+backend/wa-session/
+
 # Fichiers générés
 dist/
 backend/exports/

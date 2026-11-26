@@ -19,6 +19,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { toast } from 'sonner';
+import WhatsAppReportPanel from '@/components/admin/WhatsAppReportPanel';
 import {
   MessageSquare,
   CheckCircle2,
@@ -53,6 +54,7 @@ const EVENT_CONFIG: Record<string, { label: string; icon: any; color: string }> 
   stock_exit:      { label: 'Sortie stock',         icon: Package,      color: 'text-orange-600 bg-orange-50' },
   stock_entry:     { label: 'Entrée stock',        icon: Package,      color: 'text-green-600 bg-green-50' },
   daily_report:    { label: 'Rapport journalier',  icon: FileText,     color: 'text-purple-600 bg-purple-50' },
+  daily_business_report: { label: 'Point du jour (PDF)', icon: FileText, color: 'text-purple-600 bg-purple-50' },
 };
 
 const STATUS_CONFIG = {
@@ -139,6 +141,8 @@ export default function WhatsAppNotifs() {
         </p>
       </div>
 
+      <WhatsAppReportPanel />
+
       {/* Cartes statistiques */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="border-emerald-200 bg-emerald-50">
@@ -196,6 +200,7 @@ export default function WhatsAppNotifs() {
               <SelectItem value="order_cancelled">Annulations</SelectItem>
               <SelectItem value="stock_exit">Sorties stock</SelectItem>
               <SelectItem value="daily_report">Rapports</SelectItem>
+              <SelectItem value="daily_business_report">Point du jour (PDF)</SelectItem>
             </SelectContent>
           </Select>
 
