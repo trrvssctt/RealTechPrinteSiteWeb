@@ -22,6 +22,7 @@ import {
   Smartphone,
   FileText,
   Megaphone,
+  Building2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -138,6 +139,7 @@ const AdminLayout = ({ children }: { children?: any }) => {
     { path: "/admin/orders", icon: ShoppingCart, label: "Commandes", badge: "pending" },
     { path: "/admin/invoices", icon: FileText, label: "Factures", badge: null },
     { path: "/admin/carts", icon: ShoppingCart, label: "Paniers", badge: null },
+    { path: "/admin/immobilier", icon: Building2, label: "Immobilier", badge: null, adminOnly: true },
     { path: "/admin/funnels", icon: Megaphone, label: "Funnels promo", badge: "funnels", adminOnly: true },
     { path: "/admin/messages", icon: MessageSquare, label: "Messages", badge: "unread" },
     //{ path: "/admin/testimonials", icon: MessageSquare, label: "Témoignages", badge: null },

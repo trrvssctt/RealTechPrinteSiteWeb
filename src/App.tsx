@@ -49,6 +49,14 @@ import Funnels from "./pages/admin/Funnels";
 import FunnelEditor from "./pages/admin/FunnelEditor";
 import FunnelOrders from "./pages/admin/FunnelOrders";
 import FunnelPayments from "./pages/admin/FunnelPayments";
+import ImmoDashboard from "./pages/admin/immo/ImmoDashboard";
+import ImmoBiens from "./pages/admin/immo/ImmoBiens";
+import ImmoLocataires from "./pages/admin/immo/ImmoLocataires";
+import ImmoBaux from "./pages/admin/immo/ImmoBaux";
+import ImmoBailDetail from "./pages/admin/immo/ImmoBailDetail";
+import ImmoFactures from "./pages/admin/immo/ImmoFactures";
+import ImmoImpayes from "./pages/admin/immo/ImmoImpayes";
+import ImmoParametres from "./pages/admin/immo/ImmoParametres";
 import FunnelPromo from "./pages/promo/FunnelPromo";
 import FunnelOrder from "./pages/promo/FunnelOrder";
 
@@ -224,6 +232,14 @@ const App = () => (
               <Route path="rapports" element={<Reports />} />
               <Route path="agent-ia" element={<AdminOnly><AgentIA /></AdminOnly>} />
               <Route path="whatsapp-notifs" element={<AdminOnly><WhatsAppNotifs /></AdminOnly>} />
+              <Route path="immobilier" element={<AdminOnly><ImmoDashboard /></AdminOnly>} />
+              <Route path="immobilier/biens" element={<AdminOnly><ImmoBiens /></AdminOnly>} />
+              <Route path="immobilier/locataires" element={<AdminOnly><ImmoLocataires /></AdminOnly>} />
+              <Route path="immobilier/baux" element={<AdminOnly><ImmoBaux /></AdminOnly>} />
+              <Route path="immobilier/baux/:id" element={<AdminOnly><ImmoBailDetail /></AdminOnly>} />
+              <Route path="immobilier/factures" element={<AdminOnly><ImmoFactures /></AdminOnly>} />
+              <Route path="immobilier/impayes" element={<AdminOnly><ImmoImpayes /></AdminOnly>} />
+              <Route path="immobilier/parametres" element={<AdminOnly><ImmoParametres /></AdminOnly>} />
               <Route path="testimonials" element={<Testimonials />} />
               <Route path="contact" element={<ContactInfo />} />
               <Route path="messages" element={<AdminOnly><Contacts /></AdminOnly>} />

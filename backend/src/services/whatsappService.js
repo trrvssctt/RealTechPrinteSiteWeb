@@ -134,4 +134,13 @@ async function sendDocument(phone, buffer, fileName, caption) {
   return { jid };
 }
 
-module.exports = { start, autoStart, logout, getStatus, sendDocument, SESSION_DIR };
+async function sendText(phone, text) {
+  if (!sock || state.status !== 'connected') throw new Error('WhatsApp n\'est pas connecté : scannez le QR code dans Admin › WhatsApp');
+  const jid = await resolveJid(phone);
+  await sock.sendMessage(jid, { text });
+  return { jid };
+}
+
+const isConnected = () => !!sock && state.status === 'connected';
+
+module.exports = { start, autoStart, logout, getStatus, sendDocument, sendText, isConnected, SESSION_DIR };

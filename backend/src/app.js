@@ -31,6 +31,8 @@ const funnelsRouter = require('./routes/funnels');
 const adminFunnelsRouter = require('./routes/adminFunnels');
 const { expireReservations } = require('./services/funnelService');
 const adminWhatsappRouter = require('./routes/adminWhatsapp');
+const adminImmoRouter = require('./routes/adminImmo');
+const { runAutomation: runImmoAutomation } = require('./services/immo/immoService');
 const whatsappService = require('./services/whatsappService');
 const { sendDailyBusinessReport } = require('./services/dailyBusinessReport');
 const uploadsRouter = require('./routes/uploads');
@@ -181,6 +183,7 @@ app.use('/api/admin/invoices', adminInvoicesRouter);
 app.use('/api/funnels', funnelsRouter);
 app.use('/api/admin/funnels', adminFunnelsRouter);
 app.use('/api/admin/whatsapp', adminWhatsappRouter);
+app.use('/api/admin/immo', adminImmoRouter);
 
 // ─── Rapport journalier automatique à 22h00 ────────────────────────────────
 // Route manuelle pour forcer le rapport (admin ou employé ; l'envoi part toujours vers l'adresse configurée)
@@ -225,6 +228,18 @@ cron.schedule('*/5 * * * *', async () => {
     if (err.code !== '42P01') console.error('[Funnel] Expiration des réservations :', err.message);
   }
 });
+
+// Immobilier Al Bouraq : toutes les heures (prolongation des baux, retards,
+// factures envoyées sur WhatsApp à partir de l'heure choisie, relances, reçus en échec)
+cron.schedule('5 * * * *', async () => {
+  try {
+    const r = await runImmoAutomation();
+    if (r && (r.invoices?.sent || r.reminders?.sent || r.receipts_retried)) console.log('[Immo] Automatisation :', JSON.stringify(r));
+  } catch (err) {
+    // Tables absentes tant que la migration 20261206_immobilier.sql n'est pas passée
+    if (err.code !== '42P01') console.error('[Immo] Automatisation :', err.message);
+  }
+}, { timezone: 'Africa/Dakar' });
 
 app.use((err, req, res, next) => {
   if (err.message === 'CORS_NOT_ALLOWED') {
