@@ -21,3 +21,7 @@ assets/*.jpeg
 assets/capture_*.png
 assets/*.pdf
 Capture d*.png
+
+# Compte de service Firebase (notifications push) — secret
+*service-account*.json
+firebase-*.json

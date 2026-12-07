@@ -1,5 +1,6 @@
 const db = require('../config/db');
 const { getOrderState, paidSql, round2 } = require('../services/orderPayments');
+const { emitActivity } = require('../services/activityService');
 
 // Types de facture gérés. Toutes partagent la même numérotation séquentielle.
 const INVOICE_TYPES = ['definitive', 'acompte', 'proforma'];
@@ -232,7 +233,13 @@ exports.createFromOrder = async (req, res, next) => {
       }
       throw e;
     }
-    res.status(201).json({ data: { ...inserted.rows[0], order_status: computed.order.status } });
+    const inv = inserted.rows[0];
+    emitActivity({
+      type: 'invoice.issued', title: `Facture ${inv.invoice_number} générée : ${inv.client?.name || 'client'}`,
+      body: inv.invoice_type === 'acompte' ? "Facture d'acompte" : 'Facture définitive', amount: Number(inv.total_amount),
+      entityType: 'invoice', entityId: inv.id, actor: req.user?.name || req.user?.email,
+    });
+    res.status(201).json({ data: { ...inv, order_status: computed.order.status } });
   } catch (err) {
     next(err);
   }
@@ -307,6 +314,10 @@ exports.createProforma = async (req, res, next) => {
       notes,
       created_by: req.user?.id,
     });
+    emitActivity({
+      type: 'invoice.proforma', title: `Proforma ${rows[0].invoice_number} : ${rows[0].client?.name || 'client'}`,
+      amount: Number(rows[0].total_amount), entityType: 'invoice', entityId: rows[0].id, actor: req.user?.name || req.user?.email,
+    });
     res.status(201).json({ data: rows[0] });
   } catch (err) {
     next(err);
@@ -346,6 +357,10 @@ exports.cancelInvoice = async (req, res, next) => {
       [req.params.id]
     );
     if (!rows[0]) return res.status(400).json({ error: 'Facture introuvable ou déjà annulée / transformée' });
+    emitActivity({
+      type: 'invoice.cancelled', title: `Facture ${rows[0].invoice_number} annulée`, amount: Number(rows[0].total_amount),
+      entityType: 'invoice', entityId: rows[0].id, actor: req.user?.name || req.user?.email,
+    });
     res.json({ data: rows[0] });
   } catch (err) {
     next(err);

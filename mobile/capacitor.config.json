@@ -1,0 +1,33 @@
+{
+  "appId": "com.realtech.patron",
+  "appName": "RealTech Patron",
+  "webDir": "www",
+  "server": {
+    "url": "https://realtechprint.com/patron",
+    "androidScheme": "https",
+    "allowNavigation": [
+      "realtechprint.com",
+      "*.realtechprint.com"
+    ],
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#F4F6FA",
+    "adjustMarginsForEdgeToEdge": "force"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 800,
+      "backgroundColor": "#0F1B3D",
+      "showSpinner": false
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    }
+  }
+}

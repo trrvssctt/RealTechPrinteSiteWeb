@@ -1,5 +1,6 @@
 // Gestion immobilière Al Bouraq : types, appels API et formats partagés
 import { apiFetch } from '@/lib/api';
+import { isNativeApp, openPdfBlob } from '@/lib/native';
 
 export const IMMO_API = '/api/admin/immo';
 
@@ -84,14 +85,17 @@ export async function openImmoPdf(path: string, filename?: string) {
     const j = await r.json().catch(() => ({}));
     throw new Error(j.error || 'PDF indisponible');
   }
-  const url = URL.createObjectURL(await r.blob());
-  if (filename) {
+  const blob = await r.blob();
+  if (filename && !isNativeApp()) {
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = filename; a.click();
-  } else {
-    window.open(url, '_blank');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return;
   }
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  // Nom tiré de l'en-tête du serveur (ex. FL-2026-0001.pdf) pour le partage mobile
+  const cd = r.headers.get('content-disposition') || '';
+  await openPdfBlob(blob, filename || /filename="?([^";]+)/.exec(cd)?.[1] || 'document.pdf');
 }
 
 // ── Formats ─────────────────────────────────────────────────────────────────

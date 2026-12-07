@@ -97,7 +97,10 @@ const AdminLogin = () => {
         toast.success("✅ Connexion réussie", {
           description: "Accès au tableau de bord autorisé"
         });
-        setTimeout(() => navigate("/admin"), 800);
+        // Retour à la page demandée (ex. l'application patron /patron)
+        const next = new URLSearchParams(window.location.search).get("next") || "";
+        const target = /^\/(patron|admin)(\/|$)/.test(next) ? next : "/admin";
+        setTimeout(() => navigate(target), 800);
       } else if (roles.includes("employe") || roles.includes("employé") || roles.includes("employee") || roles.includes("staff")) {
         // Keep token for employee sessions and redirect to the employee dashboard
         toast.success("✅ Connexion réussie", {

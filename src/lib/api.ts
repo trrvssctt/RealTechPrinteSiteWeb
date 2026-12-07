@@ -19,7 +19,8 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
         localStorage.removeItem('sessionToken');
         // Éviter une boucle infinie si on est déjà sur la page de login
         if (!window.location.pathname.includes('connection') && !window.location.pathname.includes('login')) {
-          window.location.href = '/admin/sama_page_de_connection?reason=session_expired';
+          const next = window.location.pathname.startsWith('/patron') ? `&next=${encodeURIComponent(window.location.pathname)}` : '';
+          window.location.href = `/admin/sama_page_de_connection?reason=session_expired${next}`;
         }
       }
     } catch {

@@ -32,6 +32,7 @@ const adminFunnelsRouter = require('./routes/adminFunnels');
 const { expireReservations } = require('./services/funnelService');
 const adminWhatsappRouter = require('./routes/adminWhatsapp');
 const adminImmoRouter = require('./routes/adminImmo');
+const adminMobileRouter = require('./routes/adminMobile');
 const { runAutomation: runImmoAutomation } = require('./services/immo/immoService');
 const whatsappService = require('./services/whatsappService');
 const { sendDailyBusinessReport } = require('./services/dailyBusinessReport');
@@ -184,6 +185,7 @@ app.use('/api/funnels', funnelsRouter);
 app.use('/api/admin/funnels', adminFunnelsRouter);
 app.use('/api/admin/whatsapp', adminWhatsappRouter);
 app.use('/api/admin/immo', adminImmoRouter);
+app.use('/api/admin/mobile', adminMobileRouter);
 
 // ─── Rapport journalier automatique à 22h00 ────────────────────────────────
 // Route manuelle pour forcer le rapport (admin ou employé ; l'envoi part toujours vers l'adresse configurée)

@@ -481,26 +481,53 @@ async function askAgent(question, adminId, conversationId, messages = []) {
   }
 }
 
+// ─── Journal d'activité (fil de l'application mobile du patron) ──────────────
+// Chaque événement envoyé à n8n est aussi enregistré dans app.activity_events,
+// même si n8n est indisponible ou désactivé.
+const { emitActivity } = require('./activityService');
+const num = (n) => Number(n || 0);
+const who = (o) => o?.client_name || o?.metadata?.customer?.name || 'Client';
+const ref = (o) => (o?.order_number ? ` ${o.order_number}` : '');
+
+const ACTIVITY = {
+  notifySaleCompleted: (o) => ({ type: 'order.completed', title: `Vente${ref(o)} : ${who(o)}`, body: (o.items || []).map((i) => `${i.product_name || i.service_name || 'Article'} ×${i.quantity}`).join(', '), amount: num(o.total_amount), entityType: 'order', entityId: o.id }),
+  notifyOrderCreated: (o) => ({ type: 'order.created', title: `Nouvelle commande${ref(o)} : ${who(o)}`, amount: num(o.total_amount), entityType: 'order', entityId: o.id }),
+  notifyOrderCancelled: (o) => ({ type: 'order.cancelled', title: `Vente annulée${ref(o)} : ${who(o)}`, body: o.cancel_reason ? `Motif : ${o.cancel_reason}` : null, amount: num(o.total_amount), entityType: 'order', entityId: o.id }),
+  notifyStockExit: (m) => ({ type: 'stock.out', title: `Sortie de stock : ${m.product_name || 'produit'} ×${m.quantity || 0}`, body: [m.movement_subtype, m.employe].filter(Boolean).join(' · '), entityType: 'stock_movement', entityId: m.id, actor: m.employe }),
+  notifyStockEntry: (m) => ({ type: 'stock.in', title: `Entrée de stock : ${m.product_name || 'produit'} ×${m.quantity || 0}`, body: [m.movement_subtype, m.employe].filter(Boolean).join(' · '), entityType: 'stock_movement', entityId: m.id, actor: m.employe }),
+  notifyProductCreated: (p, a) => ({ type: 'product.created', title: `Nouveau produit : ${p.name || 'Produit'}`, amount: num(p.price), entityType: 'product', entityId: p.id, actor: a }),
+  notifyProductUpdated: (p, a) => ({ type: 'product.updated', title: `Produit modifié : ${p.name || 'Produit'}`, entityType: 'product', entityId: p.id, actor: a }),
+  notifyProductDeleted: (p, a) => ({ type: 'product.deleted', title: `Produit supprimé : ${p.name || 'Produit'}`, entityType: 'product', entityId: p.id, actor: a }),
+  notifyServiceCreated: (x, a) => ({ type: 'service.created', title: `Nouveau service : ${x.name || x.nom || 'Service'}`, entityType: 'service', entityId: x.id, actor: a }),
+  notifyServiceUpdated: (x, a) => ({ type: 'service.updated', title: `Service modifié : ${x.name || x.nom || 'Service'}`, entityType: 'service', entityId: x.id, actor: a }),
+  notifyServiceDeleted: (x, a) => ({ type: 'service.deleted', title: `Service supprimé : ${x.name || x.nom || 'Service'}`, entityType: 'service', entityId: x.id, actor: a }),
+  notifyClientCreated: (c, a) => ({ type: 'client.created', title: `Nouveau client : ${c.full_name || c.name || 'Client'}`, entityType: 'client', entityId: c.id, actor: a }),
+  notifyDepenseCreated: (d, a) => ({ type: 'depense.created', title: `Dépense : ${d.description || d.categorie || '—'}`, body: d.categorie, amount: num(d.montant), entityType: 'depense', entityId: d.id, actor: a }),
+  notifyDepenseValidated: (d, a) => ({ type: 'depense.validated', title: `Dépense validée : ${d.description || '—'}`, amount: num(d.montant), entityType: 'depense', entityId: d.id, actor: a }),
+  notifyDepenseRejected: (d, a) => ({ type: 'depense.rejected', title: `Dépense rejetée : ${d.description || '—'}`, amount: num(d.montant), entityType: 'depense', entityId: d.id, actor: a }),
+  notifyDepenseCancelled: (d, a) => ({ type: 'depense.cancelled', title: `Dépense annulée : ${d.description || '—'}`, amount: num(d.montant), entityType: 'depense', entityId: d.id, actor: a }),
+};
+
+const notifiers = {
+  notifySaleCompleted, notifyOrderCreated, notifyOrderCancelled, notifyStockExit, notifyStockEntry,
+  notifyProductCreated, notifyProductUpdated, notifyProductDeleted, notifyServiceCreated, notifyServiceUpdated,
+  notifyServiceDeleted, notifyClientCreated, notifyClientUpdated, notifyClientDeleted,
+  notifyDepenseCreated, notifyDepenseValidated, notifyDepenseRejected, notifyDepenseCancelled,
+};
+for (const [name, fn] of Object.entries(notifiers)) {
+  notifiers[name] = async (...args) => {
+    try {
+      if (ACTIVITY[name] && args[0]) emitActivity({ company: 'realtech', ...ACTIVITY[name](...args) });
+    } catch (e) {
+      console.warn('[Activité]', name, e.message);
+    }
+    return fn(...args);
+  };
+}
+
 module.exports = {
+  ...notifiers,
   notifyFunnel,
-  notifySaleCompleted,
-  notifyOrderCreated,
-  notifyOrderCancelled,
-  notifyStockExit,
-  notifyStockEntry,
   notifyDailyReport,
   askAgent,
-  notifyProductCreated,
-  notifyProductUpdated,
-  notifyProductDeleted,
-  notifyServiceCreated,
-  notifyServiceUpdated,
-  notifyServiceDeleted,
-  notifyClientCreated,
-  notifyClientUpdated,
-  notifyClientDeleted,
-  notifyDepenseCreated,
-  notifyDepenseValidated,
-  notifyDepenseRejected,
-  notifyDepenseCancelled,
 };

@@ -1,0 +1,25 @@
+{
+  "name": "realtech-patron",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Application Android du patron (RealTech + Al Bouraq) : enveloppe Capacitor de https://realtechprint.com/patron",
+  "scripts": {
+    "sync": "cap sync android",
+    "open": "cap open android",
+    "apk": "cap sync android && cd android && ./gradlew assembleDebug",
+    "release": "cap sync android && cd android && ./gradlew bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/device": "^7.0.5",
+    "@capacitor/filesystem": "^7.1.9",
+    "@capacitor/push-notifications": "^7.0.7",
+    "@capacitor/share": "^7.0.4",
+    "@capacitor/splash-screen": "^7.0.5",
+    "@capacitor/status-bar": "^7.0.6"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.11"
+  }
+}

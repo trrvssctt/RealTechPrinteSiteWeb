@@ -3,6 +3,7 @@ const clientModel = require('../models/clientModel');
 const { randomUUID: uuidv4 } = require('crypto');
 const cache = require('../lib/cache');
 const n8n = require('../services/n8nWebhookService');
+const { emitActivity } = require('../services/activityService');
 const { paidSql, paymentStatus, round2 } = require('../services/orderPayments');
 
 // Valide les lignes d'une commande : les prix sont TOUJOURS relus en base, jamais
@@ -403,6 +404,7 @@ exports.updateOrderItems = async (req, res, next) => {
 // Admin: update order (status, etc.) - supports transactional stock adjustment on complete/cancel
 exports.updateOrder = async (req, res, next) => {
   let tx = null; // client dédié : BEGIN/COMMIT doivent passer par la même connexion
+  let paymentActivity = null; // versement encaissé → journal d'activité après COMMIT
   const id = req.params.id;
   const {
     status,
@@ -477,6 +479,7 @@ exports.updateOrder = async (req, res, next) => {
            VALUES ($1, $2, $3, 'paid', COALESCE($5::timestamptz, now()), $4)`,
           [id, payment_method || null, payNow, (req.user && req.user.id) || null, paidAt]
         );
+        paymentActivity = { amount: payNow, method: payment_method || null, remaining: round2(total - paidBefore - payNow) };
       }
       const amountPaid = round2(paidBefore + payNow);
       const effPayment = paymentStatus(amountPaid, total);
@@ -762,6 +765,16 @@ exports.updateOrder = async (req, res, next) => {
     const { rows: finalRows } = await tx.query(q, [id]);
 
     await tx.query('COMMIT');
+
+    if (paymentActivity) {
+      const o = finalRows[0] || order;
+      emitActivity({
+        type: 'order.payment',
+        title: `Encaissement${o?.order_number ? ` ${o.order_number}` : ''} : ${o?.metadata?.customer?.name || 'client'}`,
+        body: [paymentActivity.method, paymentActivity.remaining > 0 ? `reste ${paymentActivity.remaining.toLocaleString('fr-FR')} FCFA` : 'commande soldée'].filter(Boolean).join(' · '),
+        amount: paymentActivity.amount, entityType: 'order', entityId: id, actor: req.user?.name || req.user?.email,
+      });
+    }
 
     // Notification WhatsApp via n8n (fire-and-forget)
     setImmediate(async () => {

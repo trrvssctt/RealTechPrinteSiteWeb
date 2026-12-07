@@ -57,6 +57,13 @@ import ImmoBailDetail from "./pages/admin/immo/ImmoBailDetail";
 import ImmoFactures from "./pages/admin/immo/ImmoFactures";
 import ImmoImpayes from "./pages/admin/immo/ImmoImpayes";
 import ImmoParametres from "./pages/admin/immo/ImmoParametres";
+import PatronLayout from "./pages/patron/PatronLayout";
+import PatronAccueil from "./pages/patron/PatronAccueil";
+import PatronVentes from "./pages/patron/PatronVentes";
+import PatronImmo from "./pages/patron/PatronImmo";
+import PatronBail from "./pages/patron/PatronBail";
+import PatronActivite from "./pages/patron/PatronActivite";
+import PatronPlus from "./pages/patron/PatronPlus";
 import FunnelPromo from "./pages/promo/FunnelPromo";
 import FunnelOrder from "./pages/promo/FunnelOrder";
 
@@ -243,6 +250,16 @@ const App = () => (
               <Route path="testimonials" element={<Testimonials />} />
               <Route path="contact" element={<ContactInfo />} />
               <Route path="messages" element={<AdminOnly><Contacts /></AdminOnly>} />
+            </Route>
+
+            {/* Application mobile du patron (chargée dans l'app Android) */}
+            <Route path="/patron" element={<PatronLayout />}>
+              <Route index element={<PatronAccueil />} />
+              <Route path="ventes" element={<PatronVentes />} />
+              <Route path="immobilier" element={<PatronImmo />} />
+              <Route path="immobilier/bail/:id" element={<PatronBail />} />
+              <Route path="activite" element={<PatronActivite />} />
+              <Route path="plus" element={<PatronPlus />} />
             </Route>
 
             {/* 404 */}

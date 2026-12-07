@@ -20,9 +20,9 @@ const pool = require('../config/db');
  */
 async function logActivity(e, client = pool) {
   try {
-    await client.query(
+    const { rows } = await client.query(
       `INSERT INTO app.activity_events (company, type, title, body, amount, entity_type, entity_id, actor, metadata)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
       [
         e.company || 'realtech',
         e.type,
@@ -35,10 +35,24 @@ async function logActivity(e, client = pool) {
         e.metadata ? JSON.stringify(e.metadata) : null,
       ]
     );
+    schedulePush(rows[0].id, client !== pool);
   } catch (err) {
     // Table absente tant que la migration n'est pas passée : on ne casse rien
     if (err.code !== '42P01') console.warn('[Activité] Journalisation impossible :', err.message);
   }
+}
+
+// Notification push : relit l'événement depuis le pool, donc un événement écrit
+// dans une transaction annulée n'est jamais notifié (attente du COMMIT).
+function schedulePush(id, inTransaction) {
+  setTimeout(async () => {
+    try {
+      const { rows } = await pool.query('SELECT * FROM app.activity_events WHERE id = $1', [id]);
+      if (rows[0]) await require('./pushService').notifyActivity(rows[0]);
+    } catch (err) {
+      if (err.code !== '42P01') console.warn('[Push]', err.message);
+    }
+  }, inTransaction ? 3000 : 0).unref?.();
 }
 
 // Variante fire-and-forget pour les contrôleurs
