@@ -3,7 +3,7 @@ import { Bell, BellRing, Building2, ExternalLink, LogOut, Monitor, Smartphone } 
 import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
 import { apiFetch } from '@/lib/api';
-import { currentPushToken, forgetPushDevice, isNativeApp, setupPush } from '@/lib/native';
+import { currentPushToken, forgetPushDevice, isNativeApp, isPushReady, setupPush } from '@/lib/native';
 import { mGet, mSend, timeAgo, type Company } from '@/lib/patron';
 import { Card, CardTitle, Muted, PageTitle, usePatron } from './PatronLayout';
 
@@ -30,6 +30,8 @@ export default function PatronPlus() {
   const [companies, setCompanies] = useState<Company[]>(['realtech', 'albouraq']);
   const token = currentPushToken();
   const native = isNativeApp();
+  const [appPushReady, setAppPushReady] = useState<boolean | null>(null);
+  useEffect(() => { if (native) isPushReady().then(setAppPushReady); }, [native]);
 
   const load = useCallback(() => {
     mGet<{ data: PushStatus }>('/push/status').then((r) => {
@@ -55,7 +57,8 @@ export default function PatronPlus() {
 
   const enable = async () => {
     const r = await setupPush();
-    if (r === 'denied') toast.error("Notifications refusées : autorisez-les dans les réglages Android de l'application.");
+    if (r === 'not_configured') toast.error("Cette version de l'application n'est pas encore reliée à Firebase.");
+    else if (r === 'denied') toast.error("Notifications refusées : autorisez-les dans les réglages Android de l'application.");
     else if (r === 'ok') { toast.success('Notifications activées'); setTimeout(load, 1500); }
   };
 
@@ -97,6 +100,8 @@ export default function PatronPlus() {
         <CardTitle icon={Bell} tone="blue" title="Notifications sur ce téléphone" />
         {!native ? (
           <Muted>Les notifications s'activent depuis l'application Android. Sur le web, consultez l'onglet Activité.</Muted>
+        ) : appPushReady === false ? (
+          <Muted>Cette version de l'application n'est pas encore reliée à Firebase (fichier google-services.json). Le fil Activité fonctionne déjà ; les notifications arriveront avec la prochaine version.</Muted>
         ) : !token ? (
           <button onClick={enable} className="flex items-center justify-center gap-2 rounded-lg bg-[#0B57D0] py-2.5 text-sm font-semibold text-white"><BellRing className="h-4 w-4" /> Activer les notifications</button>
         ) : (

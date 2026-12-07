@@ -4,7 +4,7 @@ import { Bell, Building2, Home, Loader2, MoreHorizontal, ShoppingBag } from 'luc
 import { cn } from '@/lib/utils';
 import { apiFetch } from '@/lib/api';
 import { mGet } from '@/lib/patron';
-import { setupPush } from '@/lib/native';
+import { setupBackButton, setupPush, setupStatusBar } from '@/lib/native';
 import logoRealtech from '../../../assets/logo_realtech.png';
 
 type Me = { id: string; name: string | null; email: string; roles: string[] };
@@ -31,6 +31,8 @@ export default function PatronLayout() {
   const [unread, setUnread] = useState(0);
 
   useEffect(() => {
+    setupStatusBar();
+    setupBackButton();
     if (!localStorage.getItem('sessionToken')) return setState('login');
     apiFetch('/api/users/me')
       .then(async (r) => {

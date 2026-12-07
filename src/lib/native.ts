@@ -20,12 +20,45 @@ type CapPlugins = {
   };
   Share?: { share: (o: { title?: string; url?: string; dialogTitle?: string }) => Promise<void> };
   Device?: { getInfo: () => Promise<{ model?: string; manufacturer?: string }> };
+  App?: {
+    addListener: (ev: 'backButton', cb: (e: { canGoBack: boolean }) => void) => Promise<Listener>;
+    exitApp: () => Promise<void>;
+  };
+  PatronConfig?: { info: () => Promise<{ pushReady: boolean }> };
+  StatusBar?: { setStyle: (o: { style: 'LIGHT' | 'DARK' | 'DEFAULT' }) => Promise<void>; setBackgroundColor: (o: { color: string }) => Promise<void> };
 };
 type Cap = { isNativePlatform?: () => boolean; getPlatform?: () => string; Plugins?: CapPlugins };
 
 const cap = (): Cap | undefined => (typeof window !== 'undefined' ? (window as unknown as { Capacitor?: Cap }).Capacitor : undefined);
 export const isNativeApp = () => !!cap()?.isNativePlatform?.();
 const plugins = (): CapPlugins => cap()?.Plugins || {};
+
+// Barre d'état du téléphone : fond blanc, icônes sombres (en-tête blanc de l'app)
+export function setupStatusBar() {
+  const { StatusBar } = plugins();
+  if (!isNativeApp() || !StatusBar) return;
+  StatusBar.setStyle({ style: 'LIGHT' }).catch(() => {});
+  StatusBar.setBackgroundColor({ color: '#FFFFFF' }).catch(() => {});
+}
+
+/**
+ * Bouton retour d'Android : ferme d'abord une fenêtre ouverte (Encaisser,
+ * Relancer…), sinon revient à l'écran précédent ; quitte depuis l'accueil.
+ */
+let backInstalled = false;
+export function setupBackButton() {
+  const { App } = plugins();
+  if (!isNativeApp() || !App || backInstalled) return;
+  backInstalled = true;
+  App.addListener('backButton', ({ canGoBack }) => {
+    if (document.querySelector('[role="dialog"], [role="alertdialog"]')) {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      return;
+    }
+    if (canGoBack && window.location.pathname !== '/patron') window.history.back();
+    else App.exitApp();
+  }).catch(() => {});
+}
 
 const blobToBase64 = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
@@ -64,9 +97,12 @@ export const currentPushToken = () => localStorage.getItem(TOKEN_KEY);
  * Demande l'autorisation, récupère le jeton Firebase et l'enregistre côté
  * serveur. `onOpen` reçoit les données d'une notification touchée.
  */
-export async function setupPush(onOpen?: (data: Record<string, string>) => void): Promise<'ok' | 'denied' | 'unavailable'> {
+export async function setupPush(onOpen?: (data: Record<string, string>) => void): Promise<'ok' | 'denied' | 'unavailable' | 'not_configured'> {
   const { PushNotifications, Device } = plugins();
   if (!isNativeApp() || !PushNotifications) return 'unavailable';
+  // Sans google-services.json dans l'APK, l'enregistrement fait planter
+  // l'application : on ne tente rien.
+  if (!(await isPushReady())) return 'not_configured';
   let perm = await PushNotifications.checkPermissions();
   if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') perm = await PushNotifications.requestPermissions();
   if (perm.receive !== 'granted') return 'denied';
@@ -91,6 +127,17 @@ export async function setupPush(onOpen?: (data: Record<string, string>) => void)
   }
   await PushNotifications.register();
   return 'ok';
+}
+
+// L'APK a-t-il été compilé avec Firebase ? (plugin natif PatronConfig)
+export async function isPushReady() {
+  const cfg = plugins().PatronConfig;
+  if (!cfg) return false;
+  try {
+    return !!(await cfg.info()).pushReady;
+  } catch {
+    return false;
+  }
 }
 
 // À la déconnexion : le téléphone ne reçoit plus rien pour ce compte
