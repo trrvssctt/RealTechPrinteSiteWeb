@@ -37,8 +37,8 @@ const plugins = (): CapPlugins => cap()?.Plugins || {};
 export function setupStatusBar() {
   const { StatusBar } = plugins();
   if (!isNativeApp() || !StatusBar) return;
-  StatusBar.setStyle({ style: 'LIGHT' }).catch(() => {});
-  StatusBar.setBackgroundColor({ color: '#FFFFFF' }).catch(() => {});
+  Promise.resolve().then(() => StatusBar.setStyle({ style: 'LIGHT' })).catch(() => {});
+  Promise.resolve().then(() => StatusBar.setBackgroundColor({ color: '#FFFFFF' })).catch(() => {});
 }
 
 /**
@@ -50,14 +50,16 @@ export function setupBackButton() {
   const { App } = plugins();
   if (!isNativeApp() || !App || backInstalled) return;
   backInstalled = true;
-  App.addListener('backButton', ({ canGoBack }) => {
+  // Selon la version de Capacitor, addListener renvoie une promesse ou directement le listener :
+  // Promise.resolve évite qu'un « .catch » sur un objet sans promesse fasse planter toute la page
+  Promise.resolve().then(() => App.addListener('backButton', ({ canGoBack }) => {
     if (document.querySelector('[role="dialog"], [role="alertdialog"]')) {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       return;
     }
     if (canGoBack && window.location.pathname !== '/patron') window.history.back();
     else App.exitApp();
-  }).catch(() => {});
+  })).catch(() => {});
 }
 
 const blobToBase64 = (blob: Blob) =>
