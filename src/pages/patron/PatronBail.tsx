@@ -4,7 +4,7 @@ import { ArrowLeft, FileDown, MessageCircle, Phone, Send, Wallet } from 'lucide-
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import {
-  dateFr, errMsg, fcfa, immoGet, immoSend, INST_STATUS, LEASE_STATUS, METHOD_LABELS, openImmoPdf, remaining,
+  CHARGE_STATUS, dateFr, errMsg, fcfa, immoGet, immoSend, INST_STATUS, LEASE_STATUS, METHOD_LABELS, openImmoPdf, remaining,
   type Installment, type LeaseDetail,
 } from '@/lib/immo';
 import { StatusPill } from '@/components/immo/ImmoUi';
@@ -131,6 +131,21 @@ export default function PatronBail() {
           </button>
         ))}
       </Card>
+
+      {(lease.charges?.length || 0) > 0 && (
+        <Card className="gap-0 p-0">
+          <h2 className="m-0 p-4 pb-2 text-sm font-semibold">Eau et électricité</h2>
+          {lease.charges!.map((c) => (
+            <Link key={c.id} to={`/patron/immobilier/charges/${c.bill_id}`} className="flex items-center gap-2 border-t border-[#F2F4F7] px-4 py-2.5 text-[#101828] no-underline">
+              <div className="min-w-0 flex-1">
+                <p className="m-0 truncate text-sm font-medium first-letter:uppercase">{c.label}</p>
+                <Muted>{c.invoice_number} · {c.persons} pers. · {fcfa(c.amount)}</Muted>
+              </div>
+              <StatusPill map={CHARGE_STATUS} value={c.status} />
+            </Link>
+          ))}
+        </Card>
+      )}
 
       <EncaisserDialog leaseId={paying ? lease.id : null} open={paying} onOpenChange={setPaying} onDone={load} />
       <RelanceDialog installmentId={remind?.id || null} tenantName={lease.tenant.full_name} open={!!remind} onOpenChange={(o) => !o && setRemind(null)} onDone={load} />

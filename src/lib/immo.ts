@@ -55,7 +55,7 @@ export interface Lease {
 }
 export interface LeaseDetail extends Lease {
   unit: Unit; property: Property; tenant: Tenant;
-  installments: Installment[]; payments: Payment[];
+  installments: Installment[]; payments: Payment[]; charges?: ChargeShare[];
   reminders: { id: string; label: string; kind: string; message: string; status: string; error: string | null; created_at: string }[];
 }
 
@@ -157,3 +157,45 @@ export const remaining = (i: Pick<Installment, 'amount_due' | 'amount_paid'>) =>
   Math.max(0, Number(i.amount_due) - Number(i.amount_paid));
 
 export const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+// ── Eau et électricité : facture du compteur répartie par personne ──────────
+export type ChargeKind = 'EAU' | 'ELECTRICITE';
+export const CHARGE_KINDS: Record<ChargeKind, string> = { EAU: 'Eau', ELECTRICITE: 'Électricité' };
+export interface ChargeShare {
+  id: string; bill_id: string; lease_id: string; persons: number; amount: string; invoice_number: string;
+  status: 'EMISE' | 'PAYEE' | 'ANNULEE'; paid_at: string | null; paid_method: PayMethod | null; created_at: string;
+  tenant_name?: string; tenant_phone?: string; lease_reference?: string; unit_ref?: string; unit_type?: string; floor?: string | null;
+  // vue d'un bail
+  kind?: ChargeKind; label?: string; due_date?: string; bill_status?: 'EMISE' | 'ANNULEE';
+}
+export interface ChargeBill {
+  id: string; property_id: string; property_name: string; property_address?: string | null; kind: ChargeKind; label: string;
+  period_start: string; period_end: string; provider_ref: string | null; total_amount: string; other_persons: number;
+  persons_total: number; per_person: string; due_date: string; notes: string | null; status: 'EMISE' | 'ANNULEE';
+  cancel_reason: string | null; created_at: string;
+  shares_count?: number; paid_count?: number; billed?: string; collected?: string; shares?: ChargeShare[];
+}
+export interface ChargePrefill {
+  property: { id: string; name: string; address: string | null };
+  leases: { lease_id: string; lease_reference: string; status: LeaseStatus; persons: number; persons_known: boolean;
+    tenant_name: string; tenant_phone: string; unit_ref: string; unit_type: string; floor: string | null }[];
+  last: { kind: ChargeKind; other_persons: number; total_amount: string; period_end: string }[];
+}
+export const CHARGE_STATUS: Record<ChargeShare['status'], [string, Tone]> = {
+  EMISE: ['À payer', 'orange'], PAYEE: ['Payée', 'green'], ANNULEE: ['Annulée', 'gray'],
+};
+
+/** Étage saisi librement : « 2 » → « 2e étage », « 0 » → « Rez-de-chaussée ». */
+export function floorLabel(f: string | null | undefined) {
+  const v = String(f ?? '').trim();
+  if (!v) return '';
+  if (/^\d+$/.test(v)) { const n = Number(v); return n === 0 ? 'Rez-de-chaussée' : n === 1 ? '1er étage' : `${n}e étage`; }
+  return v;
+}
+
+/** Même calcul que le serveur : part par personne arrondie au centime, part du logement à l'unité. */
+export function splitCharge(total: number, persons: number[], otherPersons: number) {
+  const personsTotal = persons.reduce((s, n) => s + n, 0) + otherPersons;
+  const perPerson = personsTotal > 0 ? Math.round((total / personsTotal) * 100) / 100 : 0;
+  return { personsTotal, perPerson, amounts: persons.map((n) => Math.round(perPerson * n)) };
+}

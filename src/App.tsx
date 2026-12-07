@@ -57,6 +57,7 @@ import ImmoBailDetail from "./pages/admin/immo/ImmoBailDetail";
 import ImmoFactures from "./pages/admin/immo/ImmoFactures";
 import ImmoImpayes from "./pages/admin/immo/ImmoImpayes";
 import ImmoParametres from "./pages/admin/immo/ImmoParametres";
+import ImmoCharges from "./pages/admin/immo/ImmoCharges";
 import RhDashboard from "./pages/admin/rh/RhDashboard";
 import RhEmployes from "./pages/admin/rh/RhEmployes";
 import RhEmployeDetail from "./pages/admin/rh/RhEmployeDetail";
@@ -89,6 +90,8 @@ import PatronEmploye from "./pages/patron/PatronEmploye";
 import PatronPaie from "./pages/patron/PatronPaie";
 import PatronAvances from "./pages/patron/PatronAvances";
 import PatronValider from "./pages/patron/PatronValider";
+import PatronCharges, { PatronChargeDetail, PatronChargeNew } from "./pages/patron/PatronCharges";
+import PatronFactures, { PatronProforma } from "./pages/patron/PatronFactures";
 import FunnelPromo from "./pages/promo/FunnelPromo";
 import FunnelOrder from "./pages/promo/FunnelOrder";
 
@@ -271,6 +274,7 @@ const App = () => (
               <Route path="immobilier/baux/:id" element={<AdminOnly><ImmoBailDetail /></AdminOnly>} />
               <Route path="immobilier/factures" element={<AdminOnly><ImmoFactures /></AdminOnly>} />
               <Route path="immobilier/impayes" element={<AdminOnly><ImmoImpayes /></AdminOnly>} />
+              <Route path="immobilier/charges" element={<AdminOnly><ImmoCharges /></AdminOnly>} />
               <Route path="immobilier/parametres" element={<AdminOnly><ImmoParametres /></AdminOnly>} />
               <Route path="rh" element={<AdminOnly><RhDashboard /></AdminOnly>} />
               <Route path="rh/employes" element={<AdminOnly><RhEmployes /></AdminOnly>} />
@@ -305,6 +309,11 @@ const App = () => (
               <Route path="ventes" element={<PatronVentes />} />
               <Route path="immobilier" element={<PatronImmo />} />
               <Route path="immobilier/bail/:id" element={<PatronBail />} />
+              <Route path="immobilier/charges" element={<PatronCharges />} />
+              <Route path="immobilier/charges/nouvelle" element={<PatronChargeNew />} />
+              <Route path="immobilier/charges/:id" element={<PatronChargeDetail />} />
+              <Route path="factures" element={<PatronFactures />} />
+              <Route path="factures/proforma" element={<PatronProforma />} />
               <Route path="activite" element={<PatronActivite />} />
               <Route path="plus" element={<PatronPlus />} />
               <Route path="rh" element={<PatronRh />} />

@@ -6,6 +6,7 @@ const express = require('express');
 const pool = require('../config/db');
 const adminAuth = require('../middleware/adminAuth');
 const immo = require('../services/immo/immoService');
+const charges = require('../services/immo/chargeService');
 const whatsapp = require('../services/whatsappService');
 const { logActivity } = require('../services/activityService');
 
@@ -350,7 +351,9 @@ router.get('/leases/:id', wrap(async (req, res) => {
     q(`SELECT r.*, i.label FROM app.immo_reminders r JOIN app.immo_installments i ON i.id = r.installment_id
        WHERE i.lease_id = $1 ORDER BY r.created_at DESC LIMIT 30`, [req.params.id]),
   ]);
-  res.json({ data: { ...lease, installments: inst.rows, payments: pays.rows, reminders: rem.rows } });
+  // Factures d'eau / électricité : absentes tant que la migration 20261209 n'est pas passée
+  const chargeShares = await charges.leaseShares(req.params.id).catch((e) => (e.code === '42P01' ? [] : Promise.reject(e)));
+  res.json({ data: { ...lease, installments: inst.rows, payments: pays.rows, reminders: rem.rows, charges: chargeShares } });
 }));
 
 router.patch('/leases/:id', wrap(async (req, res) => {
@@ -362,6 +365,24 @@ router.post('/leases/:id/terminate', wrap(async (req, res) => {
 }));
 router.post('/leases/:id/pause', wrap(async (req, res) => res.json({ data: await immo.setLeasePaused(req.params.id, true, req.user) })));
 router.post('/leases/:id/resume', wrap(async (req, res) => res.json({ data: await immo.setLeasePaused(req.params.id, false, req.user) })));
+
+// ── Eau et électricité : facture du compteur répartie par personne ──────────
+const wrapC = (fn) => wrap(async (req, res) => {
+  try { await fn(req, res); } catch (e) {
+    if (e.code === '42P01' || e.code === '42703') throw new immo.HttpError(503, 'Factures d\'eau et d\'électricité non installées : exécutez backend/sql/20261209_immo_charges.sql');
+    throw e;
+  }
+});
+router.get('/charges', wrapC(async (req, res) => {
+  res.json({ data: await charges.listBills({ propertyId: req.query.property_id || null, kind: req.query.kind || null }) });
+}));
+router.get('/charges/prefill/:propertyId', wrapC(async (req, res) => res.json({ data: await charges.prefill(req.params.propertyId) })));
+router.post('/charges', wrapC(async (req, res) => res.status(201).json({ data: await charges.createBill(req.body || {}, req.user) })));
+router.get('/charges/:id', wrapC(async (req, res) => res.json({ data: await charges.getBill(req.params.id) })));
+router.post('/charges/:id/cancel', wrapC(async (req, res) => res.json({ data: await charges.cancelBill(req.params.id, req.body?.reason, req.user) })));
+router.post('/charge-shares/:id/pay', wrapC(async (req, res) => res.json({ data: await charges.setSharePaid(req.params.id, { paid: true, method: req.body?.method, paid_at: req.body?.paid_at }, req.user) })));
+router.post('/charge-shares/:id/unpay', wrapC(async (req, res) => res.json({ data: await charges.setSharePaid(req.params.id, { paid: false }, req.user) })));
+router.get('/charge-shares/:id/invoice.pdf', wrapC(async (req, res) => sendPdf(res, await charges.sharePdf(req.params.id), req.query.download === '1')));
 
 // ── Échéances / factures de location ────────────────────────────────────────
 router.get('/installments', wrap(async (req, res) => {

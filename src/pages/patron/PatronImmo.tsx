@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Building2, ChevronRight, FileDown, HandCoins, Loader2, Phone, Search, Send, Wallet } from 'lucide-react';
+import { Building2, ChevronRight, Droplets, FileDown, HandCoins, Loader2, Phone, Search, Send, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { dateFr, errMsg, fcfa, immoGet, METHOD_LABELS, openImmoPdf, type Lease, type PayMethod } from '@/lib/immo';
@@ -79,6 +79,14 @@ export default function PatronImmo() {
               {dash.month.next_due ? ` · prochaine échéance le ${dateFr(dash.month.next_due, { day: 'numeric', month: 'short' })}` : ''}
             </Muted>
           </Card>
+
+          <Link to="/patron/immobilier/charges" className="no-underline">
+            <Card className="flex-row items-center gap-3 p-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E0F2FE] text-[#0369A1]"><Droplets className="h-5 w-5" /></div>
+              <div className="min-w-0 flex-1"><p className="m-0 text-sm font-semibold text-[#101828]">Eau et électricité</p><Muted>Répartir une facture SDE ou Senelec par personne</Muted></div>
+              <ChevronRight className="h-4 w-4 text-[#98A2B3]" />
+            </Card>
+          </Link>
 
           <div className="grid grid-cols-2 gap-3">
             <Card className="gap-1 p-3">

@@ -330,4 +330,65 @@ async function renderRentReceiptPdf({ company, tenant, unit, property, payment, 
   return done;
 }
 
-module.exports = { renderRentInvoicePdf, renderRentReceiptPdf, METHODS, UNIT_TYPES, money, dateFr };
+// Étage saisi librement : « 2 » → « 2e étage », « 0 » → « Rez-de-chaussée »
+function floorLabel(f) {
+  const v = String(f ?? '').trim();
+  if (!v) return '—';
+  if (/^\d+$/.test(v)) { const n = Number(v); return n === 0 ? 'Rez-de-chaussée' : n === 1 ? '1er étage' : `${n}e étage`; }
+  return v;
+}
+
+/**
+ * Facture d'eau ou d'électricité : part d'un logement dans la facture globale
+ * du compteur, répartie par personne.
+ */
+async function renderChargeInvoicePdf({ company, bill, share, tenant, unit, property }) {
+  const water = bill.kind === 'EAU';
+  const title = water ? "FACTURE D'EAU" : "FACTURE D'ÉLECTRICITÉ";
+  const { doc, done } = newDoc(`${title} ${share.invoice_number}`);
+  header(doc, company);
+  titleBand(doc, title, [
+    ['N° Facture', share.invoice_number],
+    ['Date', dateFr(share.created_at)],
+    ['Période', `${dateFr(bill.period_start)} au ${dateFr(bill.period_end)}`],
+    ['À payer avant', dateFr(bill.due_date)],
+  ]);
+  section(doc, 'Informations du locataire');
+  fields(doc, [
+    ['Nom et prénom', tenant.full_name],
+    ['Téléphone', tenant.phone],
+  ]);
+  section(doc, 'Logement');
+  fields(doc, [
+    ['Type de bien', UNIT_TYPES[unit.type] || unit.type],
+    ['Étage', floorLabel(unit.floor)],
+    ['Référence / Lot', unit.reference],
+    ['Immeuble', [property.name, property.address].filter(Boolean).join(', ')],
+  ]);
+  section(doc, 'Calcul de la répartition');
+  fields(doc, [
+    [water ? 'Facture SDE' : 'Facture Senelec', bill.provider_ref ? `N° ${bill.provider_ref}` : '—'],
+    ['Montant total', `${money(bill.total_amount)} FCFA`],
+    ['Personnes (total)', String(bill.persons_total)],
+    ['Part par personne', `${money(bill.per_person)} FCFA`],
+  ]);
+  amountTable(doc, [
+    [bill.label, share.amount, `${share.persons} personne${share.persons > 1 ? 's' : ''} × ${money(bill.per_person)} FCFA`],
+  ], 'TOTAL À PAYER', share.amount);
+  const paid = share.status === 'PAYEE';
+  paymentModes(doc, paid ? share.paid_method : null);
+  if (paid) fields(doc, [['Montant reçu', `${money(share.amount)} FCFA`], ['Payé le', dateFr(share.paid_at)]]);
+  observations(doc, bill.notes || `La facture ${water ? "d'eau" : "d'électricité"} du compteur (${money(bill.total_amount)} FCFA) est partagée entre ${bill.persons_total} personnes, soit ${money(bill.per_person)} FCFA par personne. ${paid ? `Votre part a été réglée le ${dateFr(share.paid_at)}. Merci.` : `Merci de régler votre part au plus tard le ${dateFr(bill.due_date)}.`}`);
+  signatures(doc, company, { stamp: paid, stampLines: ['PAYÉ', dateFr(share.paid_at)] });
+  const cancelled = share.status === 'ANNULEE' || bill.status === 'ANNULEE';
+  if (cancelled) {
+    doc.save().opacity(0.18).rotate(-30, { origin: [PAGE.w / 2, PAGE.h / 2] })
+      .font('Helvetica-Bold').fontSize(90).fillColor('#B91C1C')
+      .text('ANNULÉE', 0, PAGE.h / 2 - 45, { width: PAGE.w, align: 'center' }).restore();
+  }
+  footer(doc, company);
+  doc.end();
+  return done;
+}
+
+module.exports = { renderRentInvoicePdf, renderRentReceiptPdf, renderChargeInvoicePdf, floorLabel, METHODS, UNIT_TYPES, money, dateFr };

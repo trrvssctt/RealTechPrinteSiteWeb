@@ -24,6 +24,7 @@ const TABS = [
   { to: '/admin/immobilier/baux', label: 'Baux' },
   { to: '/admin/immobilier/factures', label: 'Factures et reçus' },
   { to: '/admin/immobilier/impayes', label: 'Impayés et relances' },
+  { to: '/admin/immobilier/charges', label: 'Eau et électricité' },
   { to: '/admin/immobilier/parametres', label: 'Paramètres' },
 ];
 

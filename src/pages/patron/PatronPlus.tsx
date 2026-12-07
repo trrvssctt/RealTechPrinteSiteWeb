@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, Bell, BellRing, Building2, ChevronRight, Coins, ExternalLink, LogOut, Monitor, ShoppingCart, Smartphone, Wallet } from 'lucide-react';
+import { Activity, Bell, FileText, BellRing, Building2, ChevronRight, Coins, ExternalLink, LogOut, Monitor, ShoppingCart, Smartphone, Wallet } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
@@ -98,7 +98,7 @@ export default function PatronPlus() {
       </Card>
 
       <Card className="gap-0 p-0">
-        {([['/patron/ventes', ShoppingCart, 'Ventes et recouvrement'], ['/patron/activite', Activity, 'Toute l\'activité'], ['/patron/rh/paie', Wallet, 'Paie des employés'], ['/patron/rh/avances', Coins, 'Avances et primes']] as const).map(([to, Icon, label]) => (
+        {([['/patron/factures', FileText, 'Factures et proformas'], ['/patron/ventes', ShoppingCart, 'Ventes et recouvrement'], ['/patron/activite', Activity, 'Toute l\'activité'], ['/patron/rh/paie', Wallet, 'Paie des employés'], ['/patron/rh/avances', Coins, 'Avances et primes']] as const).map(([to, Icon, label]) => (
           <Link key={to} to={to} className="flex items-center gap-3 border-b border-[#F2F4F7] px-4 py-3 text-sm font-semibold text-[#101828] no-underline last:border-0">
             <Icon className="h-4 w-4 text-[#0B57D0]" /><span className="flex-1">{label}</span><ChevronRight className="h-4 w-4 text-[#98A2B3]" />
           </Link>

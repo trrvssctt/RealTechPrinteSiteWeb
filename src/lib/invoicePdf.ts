@@ -1,4 +1,5 @@
 import { apiFetch } from '@/lib/api';
+import { isNativeApp, openPdfBlob } from '@/lib/native';
 // Importé via Vite : URL valide en dev comme en build (le fichier n'est pas dans public/)
 import cachetUrl from '/assets/cachet_realtech.png';
 import { buildInvoiceHTML, esc, fmtAmount, type Invoice } from '@/lib/invoiceTemplate';
@@ -96,7 +97,9 @@ export async function downloadHtmlAsPdf(html: string, filename: string): Promise
         pdf.text(`Page ${idx + 1} / ${slices.length}`, A4_W_MM - 12, A4_H_MM - 6, { align: 'right' });
       }
     });
-    pdf.save(filename);
+    // Dans l'application Android : enregistré puis proposé au partage (WhatsApp, e-mail…)
+    if (isNativeApp()) await openPdfBlob(pdf.output('blob'), filename);
+    else pdf.save(filename);
   } finally {
     document.body.removeChild(iframe);
   }
