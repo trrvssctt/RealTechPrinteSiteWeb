@@ -187,13 +187,27 @@ const Orders = () => {
     let filtered = orders;
 
     // Filter by search query
+    // Recherche sur les mêmes champs que ceux affichés : n° (ou début de l'identifiant), client
+    // (métadonnées de la commande ou fiche client), téléphone, e-mail et articles. Sans accents ni casse ;
+    // pour un numéro, les espaces et le +221 sont ignorés.
     if (searchQuery.trim() !== "") {
-      filtered = filtered.filter(order =>
-        order.order_number?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        order.customer_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        order.customer_phone?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        order.customer_email?.toLowerCase().includes(searchQuery.toLowerCase())
-      );
+      const norm = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const digits = (v: unknown) => String(v ?? '').replace(/\D/g, '');
+      const terms = norm(searchQuery).split(/\s+/).filter(Boolean);
+      const qDigits = digits(searchQuery);
+      filtered = filtered.filter((order: any) => {
+        const c = order.metadata?.customer || {};
+        const r = order.client_record || {};
+        const phones = [c.phone, r.phone, order.customer_phone].map(digits).filter(Boolean);
+        const haystack = norm([
+          order.order_number, order.id, c.name, c.email, r.full_name, r.email, order.customer_name, order.customer_email,
+          ...(order.items || []).map((it: any) => it.product_name || it.service_name),
+          order.metadata?.sale_context?.notes,
+        ].filter(Boolean).join(' '));
+        const textHit = terms.every((t) => haystack.includes(t));
+        const phoneHit = qDigits.length >= 4 && phones.some((p) => p.includes(qDigits) || p.slice(-9).includes(qDigits.slice(-9)));
+        return textHit || phoneHit;
+      });
     }
 
     // Filter by status
