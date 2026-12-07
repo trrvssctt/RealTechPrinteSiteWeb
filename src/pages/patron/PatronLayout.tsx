@@ -1,21 +1,22 @@
 import { useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
-import { Bell, Building2, Home, Loader2, MoreHorizontal, ShoppingBag } from 'lucide-react';
+import { Bell, Building2, CheckSquare, Home, Loader2, MoreHorizontal, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { apiFetch } from '@/lib/api';
 import { mGet } from '@/lib/patron';
+import { rhGet } from '@/lib/rh';
 import { setupBackButton, setupPush, setupStatusBar } from '@/lib/native';
 import logoRealtech from '../../../assets/logo_realtech.png';
 
 type Me = { id: string; name: string | null; email: string; roles: string[] };
-export type PatronCtx = { me: Me; unread: number; refreshUnread: () => void };
+export type PatronCtx = { me: Me; unread: number; refreshUnread: () => void; pending: number; refreshPending: () => void };
 export const usePatron = () => useOutletContext<PatronCtx>();
 
 const TABS = [
   { to: '/patron', label: 'Accueil', icon: Home, end: true },
-  { to: '/patron/ventes', label: 'Ventes', icon: ShoppingBag },
+  { to: '/patron/rh', label: 'RH', icon: Users },
   { to: '/patron/immobilier', label: 'Immobilier', icon: Building2 },
-  { to: '/patron/activite', label: 'Activité', icon: Bell, badge: true },
+  { to: '/patron/valider', label: 'Valider', icon: CheckSquare, badge: true },
   { to: '/patron/plus', label: 'Plus', icon: MoreHorizontal },
 ];
 
@@ -29,6 +30,7 @@ export default function PatronLayout() {
   const [me, setMe] = useState<Me | null>(null);
   const [state, setState] = useState<'loading' | 'ok' | 'login' | 'forbidden'>('loading');
   const [unread, setUnread] = useState(0);
+  const [pending, setPending] = useState(0);
 
   useEffect(() => {
     setupStatusBar();
@@ -49,15 +51,21 @@ export default function PatronLayout() {
     mGet<{ data: { unread: number } }>('/feed/unread').then((r) => setUnread(r.data.unread)).catch(() => {});
   }, []);
 
-  // Badge « non lus » : au démarrage, toutes les minutes et au retour dans l'app
+  // Demandes RH à valider (badge de l'onglet « Valider »)
+  const refreshPending = useCallback(() => {
+    rhGet<{ pending: { total: number } }>('/dashboard').then((d) => setPending(d.pending.total)).catch(() => {});
+  }, []);
+
+  // Badges : au démarrage, toutes les minutes et au retour dans l'app
   useEffect(() => {
     if (state !== 'ok') return;
     refreshUnread();
-    const t = setInterval(refreshUnread, 60000);
-    const onVis = () => document.visibilityState === 'visible' && refreshUnread();
+    refreshPending();
+    const t = setInterval(() => { refreshUnread(); refreshPending(); }, 60000);
+    const onVis = () => document.visibilityState === 'visible' && (refreshUnread(), refreshPending());
     document.addEventListener('visibilitychange', onVis);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis); };
-  }, [state, refreshUnread]);
+  }, [state, refreshUnread, refreshPending]);
 
   // Notifications push (application Android uniquement) : toucher une
   // notification ouvre le fil d'activité
@@ -65,9 +73,13 @@ export default function PatronLayout() {
     if (state !== 'ok') return;
     setupPush((data) => {
       refreshUnread();
-      navigate(data.company === 'albouraq' && data.type?.startsWith('immo.') ? '/patron/immobilier' : '/patron/activite');
+      refreshPending();
+      const t = data.type || '';
+      navigate(/^hr\.(leave|justification|overtime|advance)_requested$/.test(t) ? '/patron/valider'
+        : t.startsWith('hr.') ? '/patron/rh'
+          : data.company === 'albouraq' && t.startsWith('immo.') ? '/patron/immobilier' : '/patron/activite');
     }).catch((e) => console.warn('[Push]', e));
-  }, [state, navigate, refreshUnread]);
+  }, [state, navigate, refreshUnread, refreshPending]);
 
   if (state === 'loading') {
     return <div className="flex min-h-screen items-center justify-center bg-[#F4F6FA]"><Loader2 className="h-7 w-7 animate-spin text-gray-400" /></div>;
@@ -78,7 +90,7 @@ export default function PatronLayout() {
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#F4F6FA] p-6 text-center">
         <p className="text-lg font-semibold text-gray-900">Accès réservé à l'administrateur</p>
         <p className="text-sm text-gray-500">Cette application est destinée au gérant. Les employés utilisent leur espace sur le site.</p>
-        <Link to="/admin/employe" className="text-sm font-semibold text-[#0B57D0]">Aller à mon espace</Link>
+        <Link to="/portail" className="text-sm font-semibold text-[#0B57D0]">Aller à mon espace employé</Link>
       </div>
     );
   }
@@ -101,7 +113,7 @@ export default function PatronLayout() {
         </header>
 
         <main className="flex-1 px-4 pb-24 pt-4">
-          <Outlet context={{ me, unread, refreshUnread } satisfies PatronCtx} />
+          <Outlet context={{ me, unread, refreshUnread, pending, refreshPending } satisfies PatronCtx} />
         </main>
 
         <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E4E7EC] bg-white pb-[env(safe-area-inset-bottom)]">
@@ -118,9 +130,9 @@ export default function PatronLayout() {
               >
                 <t.icon className="h-5 w-5" />
                 {t.label}
-                {t.badge && unread > 0 && (
+                {t.badge && pending > 0 && (
                   <span className="absolute left-1/2 top-1 ml-1.5 min-w-[18px] rounded-full bg-[#DC2626] px-1 text-center text-[10px] font-bold leading-[18px] text-white">
-                    {unread > 99 ? '99+' : unread}
+                    {pending > 99 ? '99+' : pending}
                   </span>
                 )}
               </NavLink>

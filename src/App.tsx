@@ -57,6 +57,25 @@ import ImmoBailDetail from "./pages/admin/immo/ImmoBailDetail";
 import ImmoFactures from "./pages/admin/immo/ImmoFactures";
 import ImmoImpayes from "./pages/admin/immo/ImmoImpayes";
 import ImmoParametres from "./pages/admin/immo/ImmoParametres";
+import RhDashboard from "./pages/admin/rh/RhDashboard";
+import RhEmployes from "./pages/admin/rh/RhEmployes";
+import RhEmployeDetail from "./pages/admin/rh/RhEmployeDetail";
+import RhPointage from "./pages/admin/rh/RhPointage";
+import RhValidations from "./pages/admin/rh/RhValidations";
+import RhPaie from "./pages/admin/rh/RhPaie";
+import RhAvances from "./pages/admin/rh/RhAvances";
+import RhParametres from "./pages/admin/rh/RhParametres";
+import PortailLogin from "./pages/portail/PortailLogin";
+import PortailLayout from "./pages/portail/PortailLayout";
+import PortailAccueil from "./pages/portail/PortailAccueil";
+import PortailConges from "./pages/portail/PortailConges";
+import PortailJustifier from "./pages/portail/PortailJustifier";
+import PortailHeuresSup from "./pages/portail/PortailHeuresSup";
+import PortailAvance from "./pages/portail/PortailAvance";
+import PortailBulletins from "./pages/portail/PortailBulletins";
+import PortailDocuments from "./pages/portail/PortailDocuments";
+import PortailProfil from "./pages/portail/PortailProfil";
+import PortailDemandes from "./pages/portail/PortailDemandes";
 import PatronLayout from "./pages/patron/PatronLayout";
 import PatronAccueil from "./pages/patron/PatronAccueil";
 import PatronVentes from "./pages/patron/PatronVentes";
@@ -64,6 +83,12 @@ import PatronImmo from "./pages/patron/PatronImmo";
 import PatronBail from "./pages/patron/PatronBail";
 import PatronActivite from "./pages/patron/PatronActivite";
 import PatronPlus from "./pages/patron/PatronPlus";
+import PatronRh from "./pages/patron/PatronRh";
+import PatronPointage from "./pages/patron/PatronPointage";
+import PatronEmploye from "./pages/patron/PatronEmploye";
+import PatronPaie from "./pages/patron/PatronPaie";
+import PatronAvances from "./pages/patron/PatronAvances";
+import PatronValider from "./pages/patron/PatronValider";
 import FunnelPromo from "./pages/promo/FunnelPromo";
 import FunnelOrder from "./pages/promo/FunnelOrder";
 
@@ -247,9 +272,31 @@ const App = () => (
               <Route path="immobilier/factures" element={<AdminOnly><ImmoFactures /></AdminOnly>} />
               <Route path="immobilier/impayes" element={<AdminOnly><ImmoImpayes /></AdminOnly>} />
               <Route path="immobilier/parametres" element={<AdminOnly><ImmoParametres /></AdminOnly>} />
+              <Route path="rh" element={<AdminOnly><RhDashboard /></AdminOnly>} />
+              <Route path="rh/employes" element={<AdminOnly><RhEmployes /></AdminOnly>} />
+              <Route path="rh/employes/:id" element={<AdminOnly><RhEmployeDetail /></AdminOnly>} />
+              <Route path="rh/pointage" element={<AdminOnly><RhPointage /></AdminOnly>} />
+              <Route path="rh/validations" element={<AdminOnly><RhValidations /></AdminOnly>} />
+              <Route path="rh/paie" element={<AdminOnly><RhPaie /></AdminOnly>} />
+              <Route path="rh/avances" element={<AdminOnly><RhAvances /></AdminOnly>} />
+              <Route path="rh/parametres" element={<AdminOnly><RhParametres /></AdminOnly>} />
               <Route path="testimonials" element={<Testimonials />} />
               <Route path="contact" element={<ContactInfo />} />
               <Route path="messages" element={<AdminOnly><Contacts /></AdminOnly>} />
+            </Route>
+
+            {/* Portail employé : connexion par téléphone + code personnel */}
+            <Route path="/portail/connexion" element={<PortailLogin />} />
+            <Route path="/portail" element={<PortailLayout />}>
+              <Route index element={<PortailAccueil />} />
+              <Route path="conges" element={<PortailConges />} />
+              <Route path="justifier" element={<PortailJustifier />} />
+              <Route path="heures-sup" element={<PortailHeuresSup />} />
+              <Route path="avance" element={<PortailAvance />} />
+              <Route path="bulletins" element={<PortailBulletins />} />
+              <Route path="documents" element={<PortailDocuments />} />
+              <Route path="profil" element={<PortailProfil />} />
+              <Route path="demandes" element={<PortailDemandes />} />
             </Route>
 
             {/* Application mobile du patron (chargée dans l'app Android) */}
@@ -260,6 +307,12 @@ const App = () => (
               <Route path="immobilier/bail/:id" element={<PatronBail />} />
               <Route path="activite" element={<PatronActivite />} />
               <Route path="plus" element={<PatronPlus />} />
+              <Route path="rh" element={<PatronRh />} />
+              <Route path="rh/pointage" element={<PatronPointage />} />
+              <Route path="rh/employe/:id" element={<PatronEmploye />} />
+              <Route path="rh/paie" element={<PatronPaie />} />
+              <Route path="rh/avances" element={<PatronAvances />} />
+              <Route path="valider" element={<PatronValider />} />
             </Route>
 
             {/* 404 */}

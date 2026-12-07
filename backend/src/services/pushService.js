@@ -19,6 +19,9 @@ const DEFAULT_PUSH_TYPES = [
   'product.created', 'product.deleted',
   'depense.created',
   'immo.payment', 'immo.payment_cancelled', 'immo.lease_created', 'immo.lease_terminated', 'immo.lease_notice',
+  // RH : demandes à valider, retards, fins de contrat, paie
+  'hr.leave_requested', 'hr.justification_requested', 'hr.overtime_requested', 'hr.advance_requested',
+  'hr.late', 'hr.contract_expiring', 'hr.contract_ended', 'hr.payroll_validated', 'hr.payroll_paid',
 ];
 
 let account;

@@ -33,6 +33,9 @@ const { expireReservations } = require('./services/funnelService');
 const adminWhatsappRouter = require('./routes/adminWhatsapp');
 const adminImmoRouter = require('./routes/adminImmo');
 const adminMobileRouter = require('./routes/adminMobile');
+const adminRhRouter = require('./routes/adminRh');
+const portailRouter = require('./routes/portail');
+const { runDailyHr } = require('./services/hr/hrService');
 const { runAutomation: runImmoAutomation } = require('./services/immo/immoService');
 const whatsappService = require('./services/whatsappService');
 const { sendDailyBusinessReport } = require('./services/dailyBusinessReport');
@@ -186,6 +189,8 @@ app.use('/api/admin/funnels', adminFunnelsRouter);
 app.use('/api/admin/whatsapp', adminWhatsappRouter);
 app.use('/api/admin/immo', adminImmoRouter);
 app.use('/api/admin/mobile', adminMobileRouter);
+app.use('/api/admin/rh', adminRhRouter);
+app.use('/api/portail', portailRouter);
 
 // ─── Rapport journalier automatique à 22h00 ────────────────────────────────
 // Route manuelle pour forcer le rapport (admin ou employé ; l'envoi part toujours vers l'adresse configurée)
@@ -241,6 +246,12 @@ cron.schedule('5 * * * *', async () => {
     // Tables absentes tant que la migration 20261206_immobilier.sql n'est pas passée
     if (err.code !== '42P01') console.error('[Immo] Automatisation :', err.message);
   }
+}, { timezone: 'Africa/Dakar' });
+
+// RH : chaque matin à 6 h, contrats arrivés à échéance et alertes de fin de contrat
+cron.schedule('0 6 * * *', async () => {
+  const r = await runDailyHr();
+  if (r && (r.ended || r.alerted)) console.log('[RH] Tâche quotidienne :', JSON.stringify(r));
 }, { timezone: 'Africa/Dakar' });
 
 app.use((err, req, res, next) => {

@@ -1,15 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Building2, Loader2, Package, RefreshCw, ShoppingCart, Wallet } from 'lucide-react';
+import { AlertTriangle, Building2, ChevronRight, ClipboardCheck, Loader2, Package, RefreshCw, ShoppingCart, Users, Wallet } from 'lucide-react';
+import { monthLabel, rhGet } from '@/lib/rh';
 import { fcfa } from '@/lib/immo';
 import { mGet, pct, type ActivityEvent, type Overview } from '@/lib/patron';
 import { Card, CardTitle, Muted, PageTitle, Trend, usePatron } from './PatronLayout';
 import { EventRow } from './PatronActivite';
 
+interface RhDash {
+  today: { total: number; present: number; late: number; absent: number; not_clocked: number; leave: number };
+  pending: { total: number; leave: number; justification: number; overtime: number; advance: number; depense: number };
+  expiring: { id: string; employee_id: string; first_name: string; last_name: string; end_date: string; days_left: number }[];
+  next_payroll: { period: string; pay_day: string; done: boolean };
+}
+
 export default function PatronAccueil() {
   const { me, refreshUnread } = usePatron();
   const [ov, setOv] = useState<Overview | null>(null);
   const [feed, setFeed] = useState<ActivityEvent[]>([]);
+  const [rh, setRh] = useState<RhDash | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -18,6 +27,7 @@ export default function PatronAccueil() {
     Promise.all([
       mGet<{ data: Overview }>('/overview').then((r) => setOv(r.data)),
       mGet<{ data: ActivityEvent[] }>('/feed?limit=5').then((r) => setFeed(r.data)),
+      rhGet<RhDash>('/dashboard').then(setRh).catch(() => setRh(null)),
     ])
       .catch((e) => setError(e.message))
       .finally(() => { setLoading(false); refreshUnread(); });
@@ -45,7 +55,7 @@ export default function PatronAccueil() {
   return (
     <div className="flex flex-col gap-3">
       <PageTitle
-        subtitle={<span className="capitalize">{today}</span>}
+        subtitle={<span className="inline-block first-letter:uppercase">{today}</span>}
         title={`Bonjour ${firstName || ''}`.trim()}
         right={
           <button onClick={load} aria-label="Actualiser" className="rounded-full bg-[#DBEAFE] px-2.5 py-1 text-[11px] font-semibold text-[#1E40AF]">
@@ -54,6 +64,30 @@ export default function PatronAccueil() {
         }
       />
 
+
+      {rh && (() => {
+        const p = rh.pending;
+        const items: [string, string, string][] = [];
+        if (p.leave) items.push(['/patron/valider', `${p.leave} demande${p.leave > 1 ? 's' : ''} de congé`, 'amber']);
+        if (p.justification) items.push(['/patron/valider', `${p.justification} justification${p.justification > 1 ? 's' : ''} d'absence`, 'amber']);
+        if (p.overtime) items.push(['/patron/valider', `${p.overtime} demande${p.overtime > 1 ? 's' : ''} d'heures sup.`, 'amber']);
+        if (p.advance) items.push(['/patron/valider', `${p.advance} demande${p.advance > 1 ? 's' : ''} d'avance`, 'amber']);
+        if (p.depense) items.push(['/patron/valider', `${p.depense} dépense${p.depense > 1 ? 's' : ''} à valider`, 'amber']);
+        if (!rh.next_payroll.done) items.push(['/patron/rh/paie', `Paie de ${monthLabel(rh.next_payroll.period)} à lancer`, 'blue']);
+        rh.expiring.slice(0, 3).forEach((c) => items.push([`/patron/rh/employe/${c.employee_id}`, `Contrat de ${c.first_name} ${c.last_name} : fin ${c.days_left <= 0 ? "aujourd'hui" : `dans ${c.days_left} j`}`, 'red']));
+        if (!items.length) return null;
+        return (
+          <Card className="gap-0 p-0">
+            <div className="p-4 pb-2"><CardTitle icon={ClipboardCheck} tone="red" title="À faire aujourd'hui" /></div>
+            {items.map(([to, label, tone], i) => (
+              <Link key={i} to={to} className="flex items-center gap-2 border-t border-[#F2F4F7] px-4 py-2.5 text-sm text-[#101828] no-underline">
+                <span className={tone === 'red' ? 'h-2 w-2 shrink-0 rounded-full bg-[#B42318]' : tone === 'blue' ? 'h-2 w-2 shrink-0 rounded-full bg-[#0B57D0]' : 'h-2 w-2 shrink-0 rounded-full bg-[#F79009]'} />
+                <span className="flex-1">{label}</span><ChevronRight className="h-4 w-4 text-[#98A2B3]" />
+              </Link>
+            ))}
+          </Card>
+        );
+      })()}
       <Card>
         <CardTitle icon={ShoppingCart} tone="green" title="Ventes du jour" action={<Link to="/patron/ventes" className="text-xs font-semibold text-[#0B57D0] no-underline">Détail</Link>} />
         <div className="flex flex-wrap items-baseline gap-2">
@@ -81,6 +115,20 @@ export default function PatronAccueil() {
           </Card>
         </Link>
       </div>
+
+      {rh && rh.today.total > 0 && (
+        <Link to="/patron/rh/pointage" className="no-underline">
+          <Card>
+            <CardTitle icon={Users} tone="blue" title="RH aujourd'hui" action={<span className="text-xs font-semibold text-[#0B57D0]">Pointage</span>} />
+            <div className="grid grid-cols-4 gap-2 text-center">
+              <div><p className="m-0 text-xl font-bold text-[#15803D]">{rh.today.present}</p><Muted>Présents</Muted></div>
+              <div><p className="m-0 text-xl font-bold text-[#C2410C]">{rh.today.late}</p><Muted>Retards</Muted></div>
+              <div><p className="m-0 text-xl font-bold text-[#B42318]">{rh.today.absent + rh.today.not_clocked}</p><Muted>Non pointés</Muted></div>
+              <div><p className="m-0 text-xl font-bold text-[#6D28D9]">{rh.today.leave}</p><Muted>Congé</Muted></div>
+            </div>
+          </Card>
+        </Link>
+      )}
 
       {immo && (
         <Card>
