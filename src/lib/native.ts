@@ -62,6 +62,32 @@ export function setupBackButton() {
   })).catch(() => {});
 }
 
+/**
+ * Mise à jour du site dans l'application : le WebView d'Android peut garder
+ * l'ancienne page en cache après un déploiement. On compare le script chargé
+ * avec celui que sert le serveur ; s'il a changé, on recharge avec une adresse
+ * nouvelle (?v=…), qui contourne le cache. Au démarrage et au retour dans l'app.
+ */
+let updateInstalled = false;
+export function setupAutoUpdate() {
+  if (!isNativeApp() || updateInstalled) return;
+  updateInstalled = true;
+  const current = () => document.querySelector<HTMLScriptElement>('script[src*="/assets/index-"]')?.src.match(/index-[\w-]+\.js/)?.[0];
+  const check = async () => {
+    const mine = current();
+    if (!mine) return; // serveur de développement : rien à comparer
+    try {
+      const html = await (await fetch(`/index.html?t=${Date.now()}`, { cache: 'no-store' })).text();
+      const latest = html.match(/index-[\w-]+\.js/)?.[0];
+      if (!latest || latest === mine || sessionStorage.getItem('reloadedFor') === latest) return;
+      sessionStorage.setItem('reloadedFor', latest);
+      window.location.replace(`${window.location.pathname}?v=${latest.slice(6, -3)}${window.location.hash}`);
+    } catch { /* hors ligne : on garde la version actuelle */ }
+  };
+  check();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+}
+
 const blobToBase64 = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
     const r = new FileReader();

@@ -321,8 +321,8 @@ const AdminLogin = () => {
         </div>
       </div>
 
-      {/* Footer */}
-      <div className="absolute bottom-6 text-center">
+      {/* Footer : dans le flux (en absolu, il chevauchait le formulaire sur téléphone) */}
+      <div className="mt-8 pb-2 text-center">
         <p className="text-xs text-gray-500">
           © {new Date().getFullYear()} RealTech Holding • Tous droits réservés
         </p>
