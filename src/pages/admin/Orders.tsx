@@ -124,6 +124,9 @@ const Orders = () => {
   const [clientSearch, setClientSearch] = useState('');
   const [availableServices, setAvailableServices] = useState<any[]>([]);
   const [serviceSearch, setServiceSearch] = useState('');
+  // Article hors catalogue (stylos, enveloppes… non publiés sur le site) : ligne libre, sans stock
+  const [freeLineOpen, setFreeLineOpen] = useState(false);
+  const [freeLine, setFreeLine] = useState({ name: '', unit_price: '', purchase_price: '', quantity: '1' });
   const [filteredServices, setFilteredServices] = useState<any[]>([]);
   const [showServices, setShowServices] = useState<boolean>(false);
   const [savingOrder, setSavingOrder] = useState(false);
@@ -915,6 +918,31 @@ const Orders = () => {
     }]);
   };
 
+  const addFreeLineToOrder = () => {
+    const name = freeLine.name.trim();
+    const price = Number(freeLine.unit_price);
+    const purchase = Number(freeLine.purchase_price || 0);
+    const qty = Math.max(1, Math.round(Number(freeLine.quantity) || 1));
+    if (!name) { toast.warning("Nom de l'article requis"); return; }
+    if (!Number.isFinite(price) || price < 0) { toast.warning('Prix de vente invalide'); return; }
+    if (!Number.isFinite(purchase) || purchase < 0) { toast.warning("Prix d'achat invalide"); return; }
+    setNewOrderItemsLocal(prev => [...prev, {
+      line_key: `free-${Date.now()}`,
+      product_name: name,
+      catalog_price: price,
+      unit_price: price,
+      purchase_price: purchase,
+      quantity: qty,
+    }]);
+    setFreeLine({ name: '', unit_price: '', purchase_price: '', quantity: '1' });
+    setFreeLineOpen(false);
+    setCreateTab('panier');
+  };
+
+  const updateItemPurchasePrice = (id: string, price: number) => {
+    setNewOrderItemsLocal(prev => prev.map(i => (i.line_key === id ? { ...i, purchase_price: Math.max(0, price) } : i)));
+  };
+
   // id = product_id, service_id ou line_key (ligne libre)
   const updateItemQuantity = (id: string, qty: number) => {
     setNewOrderItemsLocal(prev => prev.map(i => {
@@ -928,7 +956,8 @@ const Orders = () => {
 
   const updateItemRealPrice = (id: string, price: number) => {
     setNewOrderItemsLocal(prev => prev.map(i => {
-      if (i.product_id === id || i.service_id === id || i.line_key === id) return { ...i, unit_price: Math.max(0, price) };
+      if (i.line_key === id) return { ...i, unit_price: Math.max(0, price), catalog_price: Math.max(0, price) };
+      if (i.product_id === id || i.service_id === id) return { ...i, unit_price: Math.max(0, price) };
       return i;
     }));
   };
@@ -1019,7 +1048,7 @@ const Orders = () => {
             const base = { unit_price: it.unit_price || 0, quantity: it.quantity };
             if (it.service_id) return { ...base, service_id: it.service_id, service_name: it.service_name };
             if (it.product_id) return { ...base, product_id: it.product_id, product_name: it.product_name };
-            return { ...base, product_name: it.product_name };
+            return { ...base, product_name: it.product_name, purchase_price: it.purchase_price || 0 };
           }),
           discount: discount || 0,
           notes: orderNotes || null,
@@ -2402,9 +2431,42 @@ const formatDate = (dateString: string) => {
                     </SelectContent>
                   </Select>
                 )}
-                <p className="text-xs text-muted-foreground">
-                  {showServices ? filteredServices.length : filteredProducts.length} résultat(s)
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs text-muted-foreground">
+                    {showServices ? filteredServices.length : filteredProducts.length} résultat(s)
+                  </p>
+                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setFreeLineOpen(v => !v)}>
+                    <Plus className="w-3.5 h-3.5 mr-1" /> Article hors catalogue
+                  </Button>
+                </div>
+                {freeLineOpen && (
+                  <div className="rounded-lg border border-dashed p-2.5 space-y-2 bg-muted/30">
+                    <p className="text-xs text-muted-foreground">Article vendu mais absent du site (stylos, enveloppes…). Il n'est pas suivi en stock.</p>
+                    <Input placeholder="Nom de l'article" value={freeLine.name} className="h-8 text-sm"
+                      onChange={e => setFreeLine(f => ({ ...f, name: e.target.value }))} />
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <Label className="text-xs text-muted-foreground">Prix de vente</Label>
+                        <Input type="number" min="0" placeholder="0" value={freeLine.unit_price} className="h-8 text-sm text-right"
+                          onChange={e => setFreeLine(f => ({ ...f, unit_price: e.target.value }))} />
+                      </div>
+                      <div>
+                        <Label className="text-xs text-muted-foreground">Prix d'achat</Label>
+                        <Input type="number" min="0" placeholder="facultatif" value={freeLine.purchase_price} className="h-8 text-sm text-right"
+                          onChange={e => setFreeLine(f => ({ ...f, purchase_price: e.target.value }))} />
+                      </div>
+                      <div>
+                        <Label className="text-xs text-muted-foreground">Quantité</Label>
+                        <Input type="number" min="1" value={freeLine.quantity} className="h-8 text-sm text-center"
+                          onChange={e => setFreeLine(f => ({ ...f, quantity: e.target.value }))} />
+                      </div>
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setFreeLineOpen(false)}>Annuler</Button>
+                      <Button size="sm" className="h-7 text-xs" onClick={addFreeLineToOrder}>Ajouter au panier</Button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Liste scrollable */}
@@ -2581,15 +2643,20 @@ const formatDate = (dateString: string) => {
                     const itemId = it.product_id || it.service_id || it.line_key;
                     const catalogP = Number(it.catalog_price || it.unit_price || 0);
                     const realP = Number(it.unit_price || 0);
-                    const hasRemise = realP < catalogP;
+                    const isFree = !it.product_id && !it.service_id;
+                    const hasRemise = !isFree && realP < catalogP;
                     return (
                       <div key={itemId} className="p-2.5 rounded-lg border group hover:border-primary/40 transition-all">
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex-1 min-w-0">
                             <div className="font-medium text-sm truncate">{it.product_name || it.service_name}</div>
-                            <div className="text-xs text-muted-foreground">
-                              Prix : <span className={hasRemise ? 'line-through' : ''}>{formatCurrency(catalogP)}</span>
-                            </div>
+                            {isFree ? (
+                              <div className="text-xs text-muted-foreground">Hors catalogue · sans stock</div>
+                            ) : (
+                              <div className="text-xs text-muted-foreground">
+                                Prix : <span className={hasRemise ? 'line-through' : ''}>{formatCurrency(catalogP)}</span>
+                              </div>
+                            )}
                           </div>
                           <Button variant="ghost" size="sm" className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100"
                             onClick={() => removeItem(itemId)}>
@@ -2603,6 +2670,15 @@ const formatDate = (dateString: string) => {
                             className={`h-7 text-right text-sm flex-1 ${hasRemise ? 'border-amber-400 text-amber-700 font-semibold' : ''}`} />
                           <span className="text-xs text-muted-foreground">F</span>
                         </div>
+                        {isFree && (
+                          <div className="flex items-center gap-2 mt-1.5">
+                            <Label className="text-xs text-muted-foreground whitespace-nowrap">Prix d'achat :</Label>
+                            <Input type="number" min="0" value={Number(it.purchase_price || 0)}
+                              onChange={e => updateItemPurchasePrice(itemId, Number(e.target.value) || 0)}
+                              className="h-7 text-right text-sm flex-1" />
+                            <span className="text-xs text-muted-foreground">F</span>
+                          </div>
+                        )}
                         <div className="flex items-center justify-between mt-2">
                           <div className="flex items-center gap-1">
                             <Button variant="outline" size="sm" className="h-7 w-7 p-0" disabled={it.quantity <= 1}
