@@ -78,7 +78,11 @@ async function computeFromOrder(orderId) {
   return {
     order,
     fields: {
-      invoice_type: state.amount_paid <= 0 ? null : state.payment_status === 'paid' ? 'definitive' : 'acompte',
+      // Sans versement : facturable seulement si la marchandise est livrée (vente à crédit,
+      // facture définitive « NON PAYÉE » avec reste à payer) ; sinon c'est une proforma
+      invoice_type: state.amount_paid <= 0
+        ? (['full', 'partial'].includes(state.delivery_status) ? 'definitive' : null)
+        : state.payment_status === 'paid' ? 'definitive' : 'acompte',
       client_id: order.client_id,
       client: {
         name: clientRec?.full_name || customer.name || null,
@@ -199,7 +203,7 @@ exports.getInvoice = async (req, res, next) => {
 
 // POST /api/admin/invoices/from-order  { order_id }
 // Une seule facture par commande : son numéro est attribué à la première génération,
-// puis elle suit la commande (articles, paiements, statut). Il faut au moins un versement.
+// puis elle suit la commande (articles, paiements, statut). Il faut un versement ou une livraison.
 exports.createFromOrder = async (req, res, next) => {
   try {
     const { order_id } = req.body;
@@ -210,7 +214,7 @@ exports.createFromOrder = async (req, res, next) => {
     if (computed.order.status === 'cancelled') return res.status(400).json({ error: 'Impossible de facturer une commande annulée' });
     if (!computed.fields.invoice_type) {
       return res.status(400).json({
-        error: "Aucun paiement enregistré sur cette commande. Enregistrez un versement via « Finaliser la commande », ou émettez une proforma.",
+        error: "Commande ni payée ni livrée. Enregistrez un versement ou la livraison via « Finaliser la commande », ou émettez une proforma.",
       });
     }
 

@@ -207,8 +207,10 @@ const Invoices = () => {
   // Le type de facture découle de l'état de paiement enregistré dans Commandes
   const paidOf = (o: any) => Number(o?.amount_paid || 0);
   const remainingOf = (o: any) => Math.max(0, Number(o?.total_amount || 0) - paidOf(o));
+  // Livrée sans versement (vente à crédit) : facture définitive « non payée »
+  const deliveredOf = (o: any) => o?.status === 'completed' || ['full', 'partial'].includes(o?.metadata?.delivery?.delivery_status);
   const autoType = (o: any): 'definitive' | 'acompte' | null =>
-    paidOf(o) <= 0 ? null : remainingOf(o) <= 0 ? 'definitive' : 'acompte';
+    paidOf(o) <= 0 ? (deliveredOf(o) ? 'definitive' : null) : remainingOf(o) <= 0 ? 'definitive' : 'acompte';
   const invType = autoType(invOrder);
   // Une seule facture par commande : si elle existe, elle est réimprimée à jour (même numéro)
   const reusable = orderInvoices.find(inv => inv.status !== 'cancelled' && inv.invoice_type !== 'proforma');
@@ -564,12 +566,12 @@ const Invoices = () => {
 
                 {invType ? (
                   <p className="text-sm">
-                    Facture générée : <strong>{invType === 'definitive' ? 'Facture définitive (payée)' : "Facture d'acompte (non payée)"}</strong>
+                    Facture générée : <strong>{invType === 'acompte' ? "Facture d'acompte (non soldée)" : paidOf(invOrder) <= 0 ? 'Facture définitive (livrée, non payée)' : 'Facture définitive (payée)'}</strong>
                     {reusable && <> — déjà émise ({reusable.invoice_number}), elle sera réimprimée à jour avec le même numéro.</>}
                   </p>
                 ) : (
                   <p className="text-sm text-amber-700">
-                    Aucun paiement enregistré sur cette commande. Enregistrez un versement via « Finaliser la commande » dans Commandes, ou émettez une proforma.
+                    Commande ni payée ni livrée. Enregistrez un versement ou la livraison via « Finaliser la commande » dans Commandes, ou émettez une proforma.
                   </p>
                 )}
 
