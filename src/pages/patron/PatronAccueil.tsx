@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Building2, ChevronRight, ClipboardCheck, Loader2, Package, RefreshCw, ShoppingCart, Users, Wallet } from 'lucide-react';
+import { AlertTriangle, Building2, ChevronRight, ClipboardCheck, Loader2, Package, RefreshCw, ShoppingCart, Truck, Users, Wallet } from 'lucide-react';
 import { monthLabel, rhGet } from '@/lib/rh';
 import { fcfa } from '@/lib/immo';
 import { mGet, pct, type ActivityEvent, type Overview } from '@/lib/patron';
 import { Card, CardTitle, Muted, PageTitle, Trend, usePatron } from './PatronLayout';
 import { EventRow } from './PatronActivite';
+import { achatsGet, type AchatsSummary } from '@/lib/achats';
 
 interface RhDash {
   today: { total: number; present: number; late: number; absent: number; not_clocked: number; leave: number };
@@ -19,6 +20,7 @@ export default function PatronAccueil() {
   const [ov, setOv] = useState<Overview | null>(null);
   const [feed, setFeed] = useState<ActivityEvent[]>([]);
   const [rh, setRh] = useState<RhDash | null>(null);
+  const [achats, setAchats] = useState<AchatsSummary | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -28,6 +30,7 @@ export default function PatronAccueil() {
       mGet<{ data: Overview }>('/overview').then((r) => setOv(r.data)),
       mGet<{ data: ActivityEvent[] }>('/feed?limit=5').then((r) => setFeed(r.data)),
       rhGet<RhDash>('/dashboard').then(setRh).catch(() => setRh(null)),
+      achatsGet<AchatsSummary>('/summary').then(setAchats).catch(() => setAchats(null)),
     ])
       .catch((e) => setError(e.message))
       .finally(() => { setLoading(false); refreshUnread(); });
@@ -65,9 +68,13 @@ export default function PatronAccueil() {
       />
 
 
-      {rh && (() => {
-        const p = rh.pending;
+      {(rh || achats) && (() => {
         const items: [string, string, string][] = [];
+        const a = achats?.orders;
+        if (a?.to_validate) items.push(['/patron/achats?tab=commandes', `${a.to_validate} bon${a.to_validate > 1 ? 's' : ''} de commande à valider`, 'amber']);
+        achats?.late_orders.slice(0, 2).forEach((o) => items.push([`/patron/achats/bon/${o.id}`, `Livraison en retard de ${o.days} j : ${o.supplier_name}`, 'red']));
+        if (rh) {
+        const p = rh.pending;
         if (p.leave) items.push(['/patron/valider', `${p.leave} demande${p.leave > 1 ? 's' : ''} de congé`, 'amber']);
         if (p.justification) items.push(['/patron/valider', `${p.justification} justification${p.justification > 1 ? 's' : ''} d'absence`, 'amber']);
         if (p.overtime) items.push(['/patron/valider', `${p.overtime} demande${p.overtime > 1 ? 's' : ''} d'heures sup.`, 'amber']);
@@ -75,6 +82,7 @@ export default function PatronAccueil() {
         if (p.depense) items.push(['/patron/valider', `${p.depense} dépense${p.depense > 1 ? 's' : ''} à valider`, 'amber']);
         if (!rh.next_payroll.done) items.push(['/patron/rh/paie', `Paie de ${monthLabel(rh.next_payroll.period)} à lancer`, 'blue']);
         rh.expiring.slice(0, 3).forEach((c) => items.push([`/patron/rh/employe/${c.employee_id}`, `Contrat de ${c.first_name} ${c.last_name} : fin ${c.days_left <= 0 ? "aujourd'hui" : `dans ${c.days_left} j`}`, 'red']));
+        }
         if (!items.length) return null;
         return (
           <Card className="gap-0 p-0">
@@ -156,9 +164,32 @@ export default function PatronAccueil() {
         <Muted>{ov.realtech.mois.nb} ventes depuis le 1er · dépenses du jour {fcfa(j.depenses.total)} · caisse du jour {fcfa(j.solde_caisse)}</Muted>
       </Card>
 
+      {achats && (achats.orders.sent + achats.orders.partial + achats.orders.to_validate > 0 || achats.due.total > 0) && (
+        <Card>
+          <CardTitle icon={Truck} tone="violet" title="Achats" action={<Link to="/patron/achats" className="text-xs font-semibold text-[#0B57D0] no-underline">Ouvrir</Link>} />
+          <div className="grid grid-cols-2 gap-2 text-sm">
+            {([
+              ['À valider', achats.orders.to_validate, '/patron/achats?tab=commandes', achats.orders.to_validate ? 'text-[#B54708]' : ''],
+              ['Livraisons aujourd\'hui', achats.orders.expected_today, '/patron/achats?tab=commandes', ''],
+              ['En retard', achats.orders.late, '/patron/achats?tab=commandes', achats.orders.late ? 'text-[#B42318]' : ''],
+              ['Ruptures', achats.stock.out_of_stock, '/patron/achats?tab=stock', achats.stock.out_of_stock ? 'text-[#B42318]' : ''],
+            ] as const).map(([label, n, to, tone]) => (
+              <Link key={label} to={to} className="rounded-lg bg-[#F8FAFC] px-3 py-2 text-[#101828] no-underline">
+                <span className={`block text-xl font-bold ${tone}`}>{n}</span><Muted>{label}</Muted>
+              </Link>
+            ))}
+          </div>
+          {achats.due.total > 0 && (
+            <Link to="/patron/achats?tab=fournisseurs" className="flex items-center justify-between rounded-lg bg-[#FEF3F2] px-3 py-2 text-sm text-[#B42318] no-underline">
+              <span>Dû à {achats.due.suppliers} fournisseur{achats.due.suppliers > 1 ? 's' : ''}</span><b>{fcfa(achats.due.total)}</b>
+            </Link>
+          )}
+        </Card>
+      )}
+
       {ov.realtech.stock_bas.length > 0 && (
         <Card>
-          <CardTitle icon={Package} tone="red" title="Stock bas" />
+          <CardTitle icon={Package} tone="red" title="Stock bas" action={<Link to="/patron/achats?tab=stock" className="text-xs font-semibold text-[#0B57D0] no-underline">Commander</Link>} />
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
             {ov.realtech.stock_bas.slice(0, 4).map((p) => (
               <li key={p.id} className="flex items-center justify-between text-sm">

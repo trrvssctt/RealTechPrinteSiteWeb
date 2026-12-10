@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useState, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -979,7 +980,7 @@ const Products = () => {
 
                           <TableCell>
                             <div>
-                              <div className="font-medium">{product.name}</div>
+                              <Link to={`/admin/produits/${product.id}`} className="font-medium hover:underline" title="Fiche : fournisseurs, coût de revient, origine du stock">{product.name}</Link>
                               <div className="text-xs text-muted-foreground line-clamp-1">
                                 {product.description?.substring(0, 60)}...
                               </div>

@@ -19,6 +19,8 @@ import {
   ChevronLeft, ChevronRight, AlertTriangle, Boxes, Trash2,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { Link } from 'react-router-dom';
+import { ClipboardCheck, Truck } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
@@ -32,6 +34,15 @@ const SUBTYPE_LABELS: Record<string, string> = {
   vente: 'Vente',
   ajustement: 'Ajustement',
   autre: 'Autre',
+  reception_fournisseur: 'Réception fournisseur',
+  inventaire: 'Inventaire',
+  annulation: 'Annulation',
+  retour_annulation: 'Annulation de retour',
+};
+// Motifs d'inventaire (module Achats)
+const REASON_LABELS: Record<string, string> = {
+  casse: 'casse', perte: 'perte', vol: 'vol', erreur_comptage: 'erreur de comptage',
+  echantillon: 'échantillon offert', usage_interne: 'usage interne', trouve: 'article retrouvé',
 };
 
 const Stock = () => {
@@ -58,10 +69,20 @@ const Stock = () => {
 
   const [isEmployee, setIsEmployee] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
+  // Stock tracé (module Achats installé) : les entrées libres sont remplacées par la réception
+  // fournisseur et l'inventaire d'ouverture ; untraced = produits pas encore inventoriés
+  const [traced, setTraced] = useState(false);
+  const [untraced, setUntraced] = useState(0);
 
   useEffect(() => {
     fetchProducts();
     fetchMovements();
+    apiFetch('/api/admin/achats/stock/opening').then(async (r) => {
+      if (!r.ok) return;
+      const j = await r.json().catch(() => ({}));
+      setTraced(true);
+      setUntraced((j.data || []).filter((p: { has_lots: boolean }) => !p.has_lots).length);
+    }).catch(() => {});
     (async () => {
       try {
         const resp = await apiFetch('/api/users/me');
@@ -127,7 +148,10 @@ const Stock = () => {
       (m.product_name || '').toLowerCase().includes(q) ||
       (m.reference || '').toLowerCase().includes(q) ||
       (m.created_by_name || '').toLowerCase().includes(q) ||
-      (m.movement_subtype || '').toLowerCase().includes(q)
+      (m.movement_subtype || '').toLowerCase().includes(q) ||
+      (m.supplier_name || '').toLowerCase().includes(q) ||
+      (m.purchase_order_number || '').toLowerCase().includes(q) ||
+      (m.order_client_name || m.order_customer_name || '').toLowerCase().includes(q)
     );
   }, [movements, searchQuery]);
 
@@ -139,7 +163,8 @@ const Stock = () => {
     const totalOut = movements.filter(m => m.movement_type === 'out').reduce((s, m) => s + Number(m.quantity || 0), 0);
     const net = totalIn - totalOut;
     const uniqueProducts = new Set(movements.map(m => m.product_id)).size;
-    return { totalIn, totalOut, net, uniqueProducts };
+    const supplierIn = movements.filter(m => m.movement_type === 'in' && m.movement_subtype === 'reception_fournisseur').reduce((s, m) => s + Number(m.quantity || 0), 0);
+    return { totalIn, totalOut, net, uniqueProducts, supplierIn };
   }, [movements]);
 
   const chartData = useMemo(() => {
@@ -268,17 +293,39 @@ const Stock = () => {
             <Download className="mr-2 h-4 w-4" />
             Exporter CSV
           </Button>
-          {!isEmployee && (
-            <Button onClick={() => setOpenCreate(true)}>
-              <Plus className="mr-2 h-4 w-4" />
-              Nouvelle entrée
-            </Button>
-          )}
-          {isEmployee && (
-            <Badge variant="secondary" className="py-1.5 px-3">Lecture seule</Badge>
+          {traced ? (
+            <>
+              {!isEmployee && (
+                <Link to="/admin/stock/inventaire-ouverture">
+                  <Button variant="outline" size="sm"><ClipboardCheck className="mr-2 h-4 w-4" />Inventaire d'ouverture{untraced ? ` · ${untraced}` : ''}</Button>
+                </Link>
+              )}
+              <Link to="/admin/achats/reception">
+                <Button><Truck className="mr-2 h-4 w-4" />Réception fournisseur</Button>
+              </Link>
+            </>
+          ) : (
+            <>
+              {!isEmployee && (
+                <Button onClick={() => setOpenCreate(true)}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  Nouvelle entrée
+                </Button>
+              )}
+              {isEmployee && (
+                <Badge variant="secondary" className="py-1.5 px-3">Lecture seule</Badge>
+              )}
+            </>
           )}
         </div>
       </div>
+
+      {traced && untraced > 0 && !isEmployee && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-800">
+          <p><b>{untraced} produit(s) pas encore inventorié(s).</b> Comptez-les une fois : leur stock sera ensuite tracé, lot par lot, jusqu'au fournisseur.</p>
+          <Link to="/admin/stock/inventaire-ouverture"><Button size="sm" variant="outline" className="border-orange-300 bg-white">Faire l'inventaire</Button></Link>
+        </div>
+      )}
 
       {/* ── Stats ── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -288,7 +335,7 @@ const Stock = () => {
               <div>
                 <p className="text-sm text-muted-foreground font-medium">Entrées</p>
                 <p className="text-3xl font-bold text-emerald-600 mt-1">+{stats.totalIn}</p>
-                <p className="text-xs text-muted-foreground mt-1">{timePeriodLabel}</p>
+                <p className="text-xs text-muted-foreground mt-1">{timePeriodLabel}{traced ? ` · dont ${stats.supplierIn} reçus de fournisseurs` : ''}</p>
               </div>
               <div className="w-11 h-11 rounded-lg bg-emerald-100 flex items-center justify-center">
                 <ArrowUpRight className="h-5 w-5 text-emerald-600" />
@@ -472,9 +519,13 @@ const Stock = () => {
                             </TableCell>
 
                             <TableCell>
-                              <div className="font-medium text-sm">{m.product_name || '—'}</div>
+                              <div className="font-medium text-sm">
+                                {traced && m.product_id ? <Link to={`/admin/produits/${m.product_id}`} className="hover:underline">{m.product_name || '—'}</Link> : (m.product_name || '—')}
+                              </div>
                               <div className="text-xs text-muted-foreground mt-0.5">
-                                {SUBTYPE_LABELS[m.movement_subtype] || m.movement_subtype || '—'}
+                                {m.metadata?.opening ? "Inventaire d'ouverture" : (SUBTYPE_LABELS[m.movement_subtype] || m.movement_subtype || '—')}
+                                {m.reason && !m.metadata?.opening && ` · ${REASON_LABELS[m.reason] || m.reason}`}
+                                {m.status === 'voided' && ' · annulé'}
                               </div>
                             </TableCell>
 
@@ -497,7 +548,17 @@ const Stock = () => {
                             </TableCell>
 
                             <TableCell>
-                              {m.reference ? (
+                              {m.purchase_order_id ? (
+                                <div className="text-sm">
+                                  <div className="font-medium">{m.supplier_name || 'Fournisseur'}</div>
+                                  <Link to={`/admin/achats/${m.purchase_order_id}`} className="text-xs font-semibold text-blue-700 hover:underline">{m.purchase_order_number || m.reference} ↗</Link>
+                                </div>
+                              ) : m.order_id ? (
+                                <div className="text-sm">
+                                  <div className="text-muted-foreground">{m.movement_subtype === 'retour' ? 'Retour client' : 'Commande client'}{(m.order_client_name || m.order_customer_name) ? ` · ${m.order_client_name || m.order_customer_name}` : ''}</div>
+                                  {m.reference && <span className="font-mono text-xs">{m.reference}</span>}
+                                </div>
+                              ) : m.reference ? (
                                 <div className="flex items-center gap-1 text-sm">
                                   <Hash className="h-3 w-3 text-muted-foreground shrink-0" />
                                   <span className="font-mono text-xs">{m.reference}</span>

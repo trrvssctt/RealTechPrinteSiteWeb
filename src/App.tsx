@@ -49,6 +49,15 @@ import Funnels from "./pages/admin/Funnels";
 import FunnelEditor from "./pages/admin/FunnelEditor";
 import FunnelOrders from "./pages/admin/FunnelOrders";
 import FunnelPayments from "./pages/admin/FunnelPayments";
+import Fournisseurs from "./pages/admin/achats/Fournisseurs";
+import FournisseurDetail from "./pages/admin/achats/FournisseurDetail";
+import Achats from "./pages/admin/achats/Achats";
+import BonForm from "./pages/admin/achats/BonForm";
+import BonDetail from "./pages/admin/achats/BonDetail";
+import Reappro from "./pages/admin/achats/Reappro";
+import ReceptionDirecte from "./pages/admin/achats/ReceptionDirecte";
+import InventaireOuverture from "./pages/admin/achats/InventaireOuverture";
+import ProduitFiche from "./pages/admin/achats/ProduitFiche";
 import ImmoDashboard from "./pages/admin/immo/ImmoDashboard";
 import ImmoBiens from "./pages/admin/immo/ImmoBiens";
 import ImmoLocataires from "./pages/admin/immo/ImmoLocataires";
@@ -92,6 +101,8 @@ import PatronAvances from "./pages/patron/PatronAvances";
 import PatronValider from "./pages/patron/PatronValider";
 import PatronCharges, { PatronChargeDetail, PatronChargeNew } from "./pages/patron/PatronCharges";
 import PatronFactures, { PatronProforma } from "./pages/patron/PatronFactures";
+import PatronAchats, { PatronFournisseur } from "./pages/patron/PatronAchats";
+import { PatronBon, PatronBonNew, PatronReception } from "./pages/patron/PatronBon";
 import FunnelPromo from "./pages/promo/FunnelPromo";
 import FunnelOrder from "./pages/promo/FunnelOrder";
 
@@ -250,6 +261,16 @@ const App = () => (
               <Route path="services/:id" element={<ServiceDetails />} />
               <Route path="stock" element={<Stock />} />
               <Route path="categories" element={<Categories />} />
+              <Route path="fournisseurs" element={<Fournisseurs />} />
+              <Route path="fournisseurs/:id" element={<FournisseurDetail />} />
+              <Route path="achats" element={<Achats />} />
+              <Route path="achats/nouveau" element={<BonForm />} />
+              <Route path="achats/reception" element={<ReceptionDirecte />} />
+              <Route path="stock/inventaire-ouverture" element={<AdminOnly><InventaireOuverture /></AdminOnly>} />
+              <Route path="achats/:id/modifier" element={<BonForm />} />
+              <Route path="achats/:id" element={<BonDetail />} />
+              <Route path="reapprovisionnement" element={<Reappro />} />
+              <Route path="produits/:id" element={<ProduitFiche />} />
               <Route path="orders" element={<Orders />} />
               <Route path="invoices" element={<Invoices />} />
               <Route path="funnels" element={<AdminOnly><Funnels /></AdminOnly>} />
@@ -322,6 +343,11 @@ const App = () => (
               <Route path="rh/paie" element={<PatronPaie />} />
               <Route path="rh/avances" element={<PatronAvances />} />
               <Route path="valider" element={<PatronValider />} />
+              <Route path="achats" element={<PatronAchats />} />
+              <Route path="achats/bon/nouveau" element={<PatronBonNew />} />
+              <Route path="achats/bon/:id" element={<PatronBon />} />
+              <Route path="achats/bon/:id/reception" element={<PatronReception />} />
+              <Route path="achats/fournisseur/:id" element={<PatronFournisseur />} />
             </Route>
 
             {/* 404 */}

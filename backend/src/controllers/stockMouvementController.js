@@ -8,6 +8,15 @@ const MANUAL_EXIT_ERROR = {
   message: 'Les sorties de stock manuelles sont interdites. Elles se font uniquement via les commandes.',
 };
 
+// Traçabilité : une fois le module Achats installé, toute entrée a une origine.
+// Les entrées libres (« Réapprovisionnement », « Ajustement »…) sont remplacées par
+// la réception fournisseur, l'inventaire (avec motif) et le retour client lié à sa commande.
+const MANUAL_ENTRY_ERROR = {
+  error: 'manual_entry_forbidden',
+  message: "Les entrées libres sont remplacées : réception fournisseur (Achats), inventaire avec motif ou retour client lié à sa commande.",
+};
+const tracedStock = () => require('../services/achats/lots').lotsEnabled();
+
 const list = async (req, res, next) => {
   try {
     const limit = Math.min(parseInt(req.query.limit || '200', 10), 2000);
@@ -28,6 +37,7 @@ const create = async (req, res, next) => {
     const userId = req.user && req.user.id ? req.user.id : null;
     const payload = req.body || {};
     if (payload.movement_type !== 'in') return res.status(403).json(MANUAL_EXIT_ERROR);
+    if (await tracedStock()) return res.status(403).json(MANUAL_ENTRY_ERROR);
     const result = await stockModel.createMovement(payload, userId);
 
     // Notifications WhatsApp pour les mouvements de stock (fire-and-forget)
@@ -58,6 +68,7 @@ const createBatch = async (req, res, next) => {
   try {
     const userId = req.user && req.user.id ? req.user.id : null;
     if ((req.body || {}).movement_type !== 'in') return res.status(403).json(MANUAL_EXIT_ERROR);
+    if (await tracedStock()) return res.status(403).json(MANUAL_ENTRY_ERROR);
     const { batchId, results } = await stockModel.createMovementsBatch(req.body || {}, userId);
 
     // Une seule notification WhatsApp pour l'ensemble de l'opération

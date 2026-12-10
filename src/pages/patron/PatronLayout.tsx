@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { apiFetch } from '@/lib/api';
 import { mGet } from '@/lib/patron';
 import { rhGet } from '@/lib/rh';
+import { achatsGet } from '@/lib/achats';
 import { setupBackButton, setupPush, setupStatusBar } from '@/lib/native';
 import logoRealtech from '../../../assets/logo_realtech.png';
 
@@ -51,9 +52,12 @@ export default function PatronLayout() {
     mGet<{ data: { unread: number } }>('/feed/unread').then((r) => setUnread(r.data.unread)).catch(() => {});
   }, []);
 
-  // Demandes RH à valider (badge de l'onglet « Valider »)
+  // Demandes RH et bons de commande à valider (badge de l'onglet « Valider »)
   const refreshPending = useCallback(() => {
-    rhGet<{ pending: { total: number } }>('/dashboard').then((d) => setPending(d.pending.total)).catch(() => {});
+    Promise.all([
+      rhGet<{ pending: { total: number } }>('/dashboard').then((d) => d.pending.total).catch(() => 0),
+      achatsGet<{ orders: { to_validate: number } }>('/summary').then((d) => d.orders.to_validate).catch(() => 0),
+    ]).then(([a, b]) => setPending(a + b));
   }, []);
 
   // Badges : au démarrage, toutes les minutes et au retour dans l'app

@@ -18,6 +18,7 @@ const CATEGORIES = [
   'Communication',
   'Entretien / Nettoyage',
   'Matériel d\'impression',
+  'Achats de marchandises',
   'Autre',
 ];
 

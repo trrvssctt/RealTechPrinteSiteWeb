@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type ComponentType } from 'react';
 import {
-  Ban, Building2, CheckCheck, FileText, KeyRound, Loader2, Package, Receipt, Send, ShoppingCart, UserPlus, Wallet, Wrench,
+  AlertTriangle, Ban, Building2, CheckCheck, ClipboardCheck, FileText, KeyRound, Loader2, Package, Receipt, Send, ShoppingCart, Truck, UserPlus, Wallet, Wrench,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { fcfa } from '@/lib/immo';
@@ -11,6 +12,10 @@ import { PageTitle, usePatron } from './PatronLayout';
 // Icône et couleur par type d'événement
 function look(type: string): [ComponentType<{ className?: string }>, string] {
   if (type.endsWith('cancelled') || type.endsWith('deleted') || type === 'depense.rejected') return [Ban, 'bg-[#FEE4E2] text-[#B42318]'];
+  if (type === 'achats.delivery_late' || type === 'achats.payment_due' || type === 'achats.stock_out') return [AlertTriangle, 'bg-[#FEE4E2] text-[#B42318]'];
+  if (type === 'achats.po_to_validate') return [ClipboardCheck, 'bg-[#FEF0C7] text-[#B54708]'];
+  if (type === 'achats.reception') return [Truck, 'bg-[#EDE9FE] text-[#6D28D9]'];
+  if (type === 'achats.payment') return [Wallet, 'bg-[#FEE4E2] text-[#B42318]'];
   if (type === 'order.payment' || type === 'immo.payment') return [Wallet, 'bg-[#DCFCE7] text-[#15803D]'];
   if (type.startsWith('order.')) return [ShoppingCart, 'bg-[#DCFCE7] text-[#15803D]'];
   if (type.startsWith('invoice.') || type === 'immo.invoice_issued') return [FileText, 'bg-[#EAF1FE] text-[#0B57D0]'];
@@ -26,8 +31,9 @@ function look(type: string): [ComponentType<{ className?: string }>, string] {
 
 export function EventRow({ e }: { e: ActivityEvent }) {
   const [Icon, tone] = look(e.type);
-  const negative = e.type.endsWith('cancelled') || e.type.startsWith('depense.');
-  return (
+  const negative = e.type.endsWith('cancelled') || e.type.startsWith('depense.') || e.type === 'achats.payment';
+  const href = e.entity_type === 'purchase_order' && e.entity_id ? `/patron/achats/bon/${e.entity_id}` : null;
+  const row = (
     <div className={cn('flex gap-3 border-t border-[#F2F4F7] px-4 py-3', e.unread && 'bg-[#F5F9FF]')}>
       <div className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-full', tone)}><Icon className="h-4 w-4" /></div>
       <div className="min-w-0 flex-1">
@@ -45,6 +51,7 @@ export function EventRow({ e }: { e: ActivityEvent }) {
       {e.unread && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#0B57D0]" aria-label="Non lu" />}
     </div>
   );
+  return href ? <Link to={href} className="block text-[#101828] no-underline">{row}</Link> : row;
 }
 
 const FILTERS: { key: string; label: string; company?: Company; type?: string }[] = [
@@ -54,6 +61,7 @@ const FILTERS: { key: string; label: string; company?: Company; type?: string }[
   { key: 'stock', label: 'Stock', company: 'realtech', type: 'stock.' },
   { key: 'produits', label: 'Produits', company: 'realtech', type: 'product.' },
   { key: 'depenses', label: 'Dépenses', company: 'realtech', type: 'depense.' },
+  { key: 'achats', label: 'Achats', type: 'achats.' },
   { key: 'immo', label: 'Al Bouraq', company: 'albouraq' },
 ];
 

@@ -5,6 +5,7 @@ const cache = require('../lib/cache');
 const n8n = require('../services/n8nWebhookService');
 const { emitActivity } = require('../services/activityService');
 const { paidSql, paymentStatus, round2 } = require('../services/orderPayments');
+const lots = require('../services/achats/lots');
 
 // Valide les lignes d'une commande : les prix sont TOUJOURS relus en base, jamais
 // acceptés du client. Le personnel peut saisir un prix négocié et des lignes libres.
@@ -192,11 +193,13 @@ exports.createOrder = async (req, res, next) => {
           await tx.query('ROLLBACK');
           return res.status(400).json({ error: `Stock insuffisant pour : ${it.product_name || it.product_id}` });
         }
-        await tx.query(
+        const mv = await tx.query(
           `INSERT INTO app.stock_mouvement (product_id, order_id, movement_type, movement_subtype, quantity, reference, created_by, metadata)
-           VALUES ($1, $2, 'out', 'vente', $3, $4, $5, $6)`,
+           VALUES ($1, $2, 'out', 'vente', $3, $4, $5, $6) RETURNING id`,
           [it.product_id, orderId, qty, orderNumber, userId, JSON.stringify({ sale_type: 'direct_sale' })]
         );
+        // Traçabilité : la vente consomme les lots les plus anciens
+        await lots.consume(tx, { productId: it.product_id, qty, movementId: mv.rows[0].id });
       }
     }
 
@@ -539,6 +542,9 @@ exports.updateOrder = async (req, res, next) => {
         } catch (e) {
           console.error('Failed to insert stock_mouvement (out) for item', it.id, e);
         }
+        if (createdMovementByItem[it.id]) {
+          await lots.consume(tx, { productId: it.product_id, qty: it.decrement_qty, movementId: createdMovementByItem[it.id] });
+        }
       }
 
       // Build total delivered map (merge prev + new) — jamais en dessous de ce qui est déjà livré
@@ -673,11 +679,12 @@ exports.updateOrder = async (req, res, next) => {
               [cancel_reason || null, outs.map(m => m.id)]
             );
           }
-          await tx.query(
+          const back = await tx.query(
             `INSERT INTO app.stock_mouvement (product_id, order_id, order_item_id, movement_type, movement_subtype, quantity, reference, related_movement_id, created_by)
-             VALUES ($1,$2,$3,'in','retour_annulation',$4,$5,$6,$7)`,
+             VALUES ($1,$2,$3,'in','retour_annulation',$4,$5,$6,$7) RETURNING id`,
             [ri.product_id, id, ri.order_item_id, ri.restore_qty, (order.order_number || null), origId, (req.user && req.user.id) || null]
           );
+          await lots.restore(tx, { fromMovementIds: outs.map(m => m.id), qty: ri.restore_qty, movementId: back.rows[0].id });
         } catch (e) {
           console.error('Failed to record stock_mouvement for cancellation (in)', ri.product_id, e);
         }

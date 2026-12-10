@@ -24,6 +24,9 @@ import {
   Megaphone,
   Building2,
   UserCog,
+  Truck,
+  ClipboardList,
+  RefreshCw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +41,8 @@ const AdminLayout = ({ children }: { children?: any }) => {
   const [pendingOrdersCount, setPendingOrdersCount] = useState(0);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
   const [funnelsToProcess, setFunnelsToProcess] = useState(0);
+  const [achatsToValidate, setAchatsToValidate] = useState(0);
+  const [reorderCount, setReorderCount] = useState(0);
 
   const fetchStats = async () => {
     try {
@@ -53,6 +58,13 @@ const AdminLayout = ({ children }: { children?: any }) => {
       if (messagesResp.ok) {
         const messagesData = await messagesResp.json().catch(() => ({}));
         setUnreadMessagesCount((messagesData.results || []).length);
+      }
+      // Achats : bons à valider et produits sous le seuil (503 tant que la migration n'est pas passée)
+      const achatsResp = await apiFetch('/api/admin/achats/summary').catch(() => null);
+      if (achatsResp?.ok) {
+        const a = await achatsResp.json().catch(() => ({}));
+        setAchatsToValidate(a.data?.orders?.to_validate || 0);
+        setReorderCount((a.data?.stock?.out_of_stock || 0) + (a.data?.stock?.low || 0));
       }
       // Funnels promo : paiements déclarés / livraisons à encaisser (admins seulement, 403 sinon)
       const funnelsResp = await apiFetch('/api/admin/funnels/summary').catch(() => null);
@@ -134,6 +146,9 @@ const AdminLayout = ({ children }: { children?: any }) => {
     { path: "/admin/products", icon: Package, label: "Produits", badge: null },
     { path: "/admin/services", icon: Package, label: "Services", badge: null },
     { path: "/admin/stock", icon: Package, label: "Stock", badge: null },
+    { path: "/admin/fournisseurs", icon: Truck, label: "Fournisseurs", badge: null },
+    { path: "/admin/achats", icon: ClipboardList, label: "Achats", badge: "achats" },
+    { path: "/admin/reapprovisionnement", icon: RefreshCw, label: "Réapprovisionnement", badge: "reorder" },
     { path: "/admin/users", icon: Users, label: "Utilisateurs", badge: null },
     { path: "/admin/clients", icon: Users, label: "Clients", badge: null },
     { path: "/admin/categories", icon: FolderTree, label: "Catégories", badge: null },
@@ -247,6 +262,12 @@ const AdminLayout = ({ children }: { children?: any }) => {
                       <Badge variant="secondary" className="h-5 px-1.5 text-xs">
                         {pendingOrdersCount > 99 ? '99+' : pendingOrdersCount}
                       </Badge>
+                    )}
+                    {item.badge === "achats" && achatsToValidate > 0 && (
+                      <Badge className="h-5 px-1.5 text-xs bg-orange-500 hover:bg-orange-500">{achatsToValidate}</Badge>
+                    )}
+                    {item.badge === "reorder" && reorderCount > 0 && (
+                      <Badge variant="destructive" className="h-5 px-1.5 text-xs">{reorderCount > 99 ? '99+' : reorderCount}</Badge>
                     )}
                     {item.badge === "funnels" && funnelsToProcess > 0 && (
                       <Badge className="h-5 px-1.5 text-xs bg-orange-500 hover:bg-orange-500">

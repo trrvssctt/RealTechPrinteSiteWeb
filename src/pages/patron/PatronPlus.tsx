@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, Bell, FileText, BellRing, Building2, ChevronRight, Coins, ExternalLink, LogOut, Monitor, ShoppingCart, Smartphone, Wallet } from 'lucide-react';
+import { Activity, Bell, FileText, BellRing, Building2, ChevronRight, Coins, ExternalLink, LogOut, Monitor, Package, ShoppingCart, Smartphone, Wallet } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
 import { apiFetch } from '@/lib/api';
 import { currentPushToken, forgetPushDevice, isNativeApp, isPushReady, setupPush } from '@/lib/native';
 import { mGet, mSend, timeAgo, type Company } from '@/lib/patron';
+import { achatsGet, type AchatsSummary } from '@/lib/achats';
 import { Card, CardTitle, Muted, PageTitle, usePatron } from './PatronLayout';
 
 type Device = { device_name: string | null; platform: string; prefs: { types?: string[]; companies?: Company[] } | null; last_seen_at: string; disabled_at: string | null; last_error: string | null };
@@ -20,6 +21,8 @@ const GROUPS: { label: string; types: string[] }[] = [
   { label: 'Produits créés ou supprimés', types: ['product.created', 'product.deleted'] },
   { label: 'Mouvements de stock', types: ['stock.in', 'stock.out'] },
   { label: 'Dépenses', types: ['depense.created'] },
+  { label: 'Achats (bons à valider, réceptions, paiements fournisseurs)', types: ['achats.po_to_validate', 'achats.reception', 'achats.payment'] },
+  { label: 'Alertes achats (retards de livraison, échéances, ruptures)', types: ['achats.delivery_late', 'achats.payment_due', 'achats.stock_out'] },
   { label: 'Loyers encaissés ou annulés', types: ['immo.payment', 'immo.payment_cancelled'] },
   { label: 'Baux (nouveau, préavis, fin)', types: ['immo.lease_created', 'immo.lease_notice', 'immo.lease_terminated'] },
 ];
@@ -33,6 +36,8 @@ export default function PatronPlus() {
   const native = isNativeApp();
   const [appPushReady, setAppPushReady] = useState<boolean | null>(null);
   useEffect(() => { if (native) isPushReady().then(setAppPushReady); }, [native]);
+  const [achats, setAchats] = useState<AchatsSummary | null>(null);
+  useEffect(() => { achatsGet<AchatsSummary>('/summary').then(setAchats).catch(() => {}); }, []);
 
   const load = useCallback(() => {
     mGet<{ data: PushStatus }>('/push/status').then((r) => {
@@ -98,6 +103,11 @@ export default function PatronPlus() {
       </Card>
 
       <Card className="gap-0 p-0">
+        <Link to="/patron/achats" className="flex items-center gap-3 border-b border-[#F2F4F7] px-4 py-3 text-sm font-semibold text-[#101828] no-underline">
+          <Package className="h-4 w-4 text-[#0B57D0]" /><span className="flex-1">Fournisseurs et achats</span>
+          {!!achats?.orders.to_validate && <span className="rounded-full bg-[#FEF0C7] px-2 py-0.5 text-xs font-semibold text-[#B54708]">{achats.orders.to_validate} à valider</span>}
+          <ChevronRight className="h-4 w-4 text-[#98A2B3]" />
+        </Link>
         {([['/patron/factures', FileText, 'Factures et proformas'], ['/patron/ventes', ShoppingCart, 'Ventes et recouvrement'], ['/patron/activite', Activity, 'Toute l\'activité'], ['/patron/rh/paie', Wallet, 'Paie des employés'], ['/patron/rh/avances', Coins, 'Avances et primes']] as const).map(([to, Icon, label]) => (
           <Link key={to} to={to} className="flex items-center gap-3 border-b border-[#F2F4F7] px-4 py-3 text-sm font-semibold text-[#101828] no-underline last:border-0">
             <Icon className="h-4 w-4 text-[#0B57D0]" /><span className="flex-1">{label}</span><ChevronRight className="h-4 w-4 text-[#98A2B3]" />

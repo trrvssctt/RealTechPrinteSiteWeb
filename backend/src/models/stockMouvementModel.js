@@ -35,11 +35,18 @@ const listMovements = async (opts = {}) => {
     idx++;
   }
 
+  // Origine du mouvement (fournisseur, bon, commande client) une fois le module Achats installé
+  const traced = await require('../services/achats/lots').lotsEnabled();
   const sql = `
-    SELECT sm.*, p.name AS product_name, u.full_name AS created_by_name
+    SELECT sm.*, p.name AS product_name, u.full_name AS created_by_name,
+           o.metadata->'customer'->>'name' AS order_customer_name, cl.full_name AS order_client_name
+           ${traced ? ', s.name AS supplier_name, po.number AS purchase_order_number' : ''}
     FROM app.stock_mouvement sm
     LEFT JOIN app.products p ON p.id = sm.product_id
     LEFT JOIN app.users u ON u.id = sm.created_by
+    LEFT JOIN app.orders o ON o.id = sm.order_id
+    LEFT JOIN app.clients cl ON cl.id = o.client_id
+    ${traced ? 'LEFT JOIN app.suppliers s ON s.id = sm.supplier_id LEFT JOIN app.purchase_orders po ON po.id = sm.purchase_order_id' : ''}
     ${where}
     ORDER BY sm.created_at DESC
     LIMIT $${idx} OFFSET $${idx + 1}

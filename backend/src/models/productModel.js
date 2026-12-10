@@ -121,11 +121,14 @@ const generateSku = async (category_id, attempt = 0) => {
 
 const createProduct = async (data) => {
   const {
-    sku, name, slug, description, price, stock = 0, is_active = true,
+    sku, name, slug, description, price, stock: rawStock = 0, is_active = true,
     category_id, price_ht = null, tva_rate = null, threshold = null,
     in_stock = true, featured = false, short_description = null, tags = null, image_url = null,
     purchase_price = 0
   } = data;
+
+  // Traçabilité : un nouveau produit démarre à 0 et se remplit par une réception fournisseur
+  const stock = (await require('../services/achats/lots').lotsEnabled()) ? 0 : rawStock;
 
   // derive image_url from images if not explicitly provided
   const derivedImageUrl = image_url || (data.images && Array.isArray(data.images) && data.images.length ? data.images.find(img => img.is_primary)?.url || data.images[0].url : null);

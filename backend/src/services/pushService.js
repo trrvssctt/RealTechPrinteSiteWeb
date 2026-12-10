@@ -18,6 +18,9 @@ const DEFAULT_PUSH_TYPES = [
   'invoice.issued', 'invoice.cancelled',
   'product.created', 'product.deleted',
   'depense.created',
+  // Achats : bon à valider, réception, paiement fournisseur, alertes du matin
+  'achats.po_to_validate', 'achats.reception', 'achats.payment',
+  'achats.delivery_late', 'achats.payment_due', 'achats.stock_out',
   'immo.payment', 'immo.payment_cancelled', 'immo.lease_created', 'immo.lease_terminated', 'immo.lease_notice',
   // RH : demandes à valider, retards, fins de contrat, paie
   'hr.leave_requested', 'hr.justification_requested', 'hr.overtime_requested', 'hr.advance_requested',

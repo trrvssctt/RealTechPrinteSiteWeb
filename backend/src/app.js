@@ -34,9 +34,11 @@ const adminWhatsappRouter = require('./routes/adminWhatsapp');
 const adminImmoRouter = require('./routes/adminImmo');
 const adminMobileRouter = require('./routes/adminMobile');
 const adminRhRouter = require('./routes/adminRh');
+const adminAchatsRouter = require('./routes/adminAchats');
 const portailRouter = require('./routes/portail');
 const { runDailyHr } = require('./services/hr/hrService');
 const { runAutomation: runImmoAutomation } = require('./services/immo/immoService');
+const { runAchatsAlerts } = require('./services/achats/alertsService');
 const whatsappService = require('./services/whatsappService');
 const { sendDailyBusinessReport } = require('./services/dailyBusinessReport');
 const uploadsRouter = require('./routes/uploads');
@@ -190,6 +192,7 @@ app.use('/api/admin/whatsapp', adminWhatsappRouter);
 app.use('/api/admin/immo', adminImmoRouter);
 app.use('/api/admin/mobile', adminMobileRouter);
 app.use('/api/admin/rh', adminRhRouter);
+app.use('/api/admin/achats', adminAchatsRouter);
 app.use('/api/portail', portailRouter);
 
 // ─── Rapport journalier automatique à 22h00 ────────────────────────────────
@@ -252,6 +255,12 @@ cron.schedule('5 * * * *', async () => {
 cron.schedule('0 6 * * *', async () => {
   const r = await runDailyHr();
   if (r && (r.ended || r.alerted)) console.log('[RH] Tâche quotidienne :', JSON.stringify(r));
+}, { timezone: 'Africa/Dakar' });
+
+// Achats : chaque matin à 8 h, livraisons en retard, échéances fournisseurs, ruptures
+cron.schedule('0 8 * * *', async () => {
+  const r = await runAchatsAlerts();
+  if (r && (r.late || r.due || r.stock)) console.log('[Achats] Alertes :', JSON.stringify(r));
 }, { timezone: 'Africa/Dakar' });
 
 app.use((err, req, res, next) => {
