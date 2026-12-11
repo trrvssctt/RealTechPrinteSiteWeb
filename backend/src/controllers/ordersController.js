@@ -418,6 +418,8 @@ exports.updateOrder = async (req, res, next) => {
     payment_method,   // 'cash' | 'wave' | 'transfer' | 'card'
     payment_date,     // 'YYYY-MM-DD' : date réelle du versement (saisie d'anciennes commandes)
     delivered_items,  // [{product_id, quantity}] — used when delivery_status='partial'
+    handed_to,        // livraison : à qui la marchandise a été remise (facultatif)
+    proof_url,        // livraison : photo du bon signé (facultatif)
     // Cancellation fields
     returned_items,   // [{product_id, quantity}] — stock to restore on cancel
     // Notes internes (stockées dans metadata.sale_context.notes)
@@ -569,10 +571,25 @@ exports.updateOrder = async (req, res, next) => {
         ? 'completed'
         : 'in_progress';
 
+      // Journal des livraisons : qui a livré quoi, quand, à qui (preuve facultative)
+      const prevLog = Array.isArray(order.metadata?.delivery?.log) ? order.metadata.delivery.log : [];
+      const servicesDelivered = actualDelivery === 'full' && order.metadata?.delivery?.delivery_status !== 'full' && itemsToDecrement.length === 0 && effDelivery !== 'none';
+      const deliveryLog = (itemsToDecrement.length > 0 || servicesDelivered)
+        ? [...prevLog, {
+            at: new Date().toISOString(),
+            user_id: (req.user && req.user.id) || null,
+            by: (req.user && (req.user.name || req.user.email)) || null,
+            handed_to: typeof handed_to === 'string' && handed_to.trim() ? handed_to.trim().slice(0, 120) : null,
+            proof_url: typeof proof_url === 'string' && /^https?:\/\//.test(proof_url) ? proof_url.slice(0, 500) : null,
+            items: itemsToDecrement.map(it => ({ product_id: it.product_id, name: it.product_name || null, qty: it.decrement_qty })),
+          }]
+        : prevLog;
+
       const deliveryMeta = {
         delivery_status: actualDelivery,
         payment_status:  effPayment,
         amount_paid:     amountPaid,
+        log:             deliveryLog,
         delivered_items: Object.entries(totalDeliveredMap).map(([pid, qty]) => {
           const oi = items.find(it => it.product_id === pid);
           return {

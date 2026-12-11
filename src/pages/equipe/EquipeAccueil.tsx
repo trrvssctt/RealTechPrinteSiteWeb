@@ -40,8 +40,8 @@ export default function EquipeAccueil() {
   const todo: { icon: ComponentType<{ className?: string }>; tone: string; title: string; sub: string; n: number; nTone: string; to?: string }[] = [];
   if (home?.can_work) {
     const d = home.to_deliver!; const c = home.to_collect!; const s = home.low_stock!;
-    if (d.count) todo.push({ icon: Truck, tone: 'bg-[#EAF1FE] text-[#0B57D0]', title: 'Commandes à livrer', sub: `${d.names.join(', ')}${d.count > d.names.length ? `, +${d.count - d.names.length}` : ''}`, n: d.count, nTone: 'text-[#0B57D0]' });
-    if (c.count) todo.push({ icon: Wallet, tone: 'bg-[#FEF0C7] text-[#B54708]', title: 'Ventes à encaisser', sub: `Reste dû : ${fcfa(c.due)}`, n: c.count, nTone: 'text-[#B54708]' });
+    if (d.count) todo.push({ icon: Truck, tone: 'bg-[#EAF1FE] text-[#0B57D0]', title: 'Commandes à livrer', sub: `${d.names.join(', ')}${d.count > d.names.length ? `, +${d.count - d.names.length}` : ''}`, n: d.count, nTone: 'text-[#0B57D0]', to: '/equipe/ventes?tab=deliver' });
+    if (c.count) todo.push({ icon: Wallet, tone: 'bg-[#FEF0C7] text-[#B54708]', title: 'Ventes à encaisser', sub: `Reste dû : ${fcfa(c.due)}`, n: c.count, nTone: 'text-[#B54708]', to: '/equipe/ventes?tab=collect' });
     if (s.count) todo.push({ icon: Box, tone: 'bg-[#FEE4E2] text-[#B42318]', title: 'Produits sous le seuil', sub: s.out ? `Dont ${s.out} en rupture` : 'Pensez à prévenir le patron', n: s.count, nTone: 'text-[#B42318]' });
   }
   if (home?.pending.count) todo.push({ icon: Hourglass, tone: 'bg-[#F2F4F7] text-[#344054]', title: 'Mes demandes en attente', sub: home.pending.first || '', n: home.pending.count, nTone: 'text-[#344054]', to: '/equipe/moi/demandes' });

@@ -15,6 +15,21 @@ const PAGE_MARGIN_MM = 12; // marges haut/bas des pages quand le document en com
  * (jamais au milieu d'une ligne) et les pages sont numérotées.
  */
 export async function downloadHtmlAsPdf(html: string, filename: string): Promise<void> {
+  const blob = await htmlToPdfBlob(html);
+  // Dans l'application Android : enregistré puis proposé au partage (WhatsApp, e-mail…)
+  if (isNativeApp()) await openPdfBlob(blob, filename);
+  else {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+}
+
+/** Même rendu que downloadHtmlAsPdf, renvoyé en Blob (partage WhatsApp). */
+export async function htmlToPdfBlob(html: string): Promise<Blob> {
   const [jspdfMod, html2canvasMod] = await Promise.all([import('jspdf'), import('html2canvas')]);
   const jsPDF = (jspdfMod as any).jsPDF || (jspdfMod as any).default || jspdfMod;
   const html2canvas = (html2canvasMod as any).default || html2canvasMod;
@@ -97,9 +112,7 @@ export async function downloadHtmlAsPdf(html: string, filename: string): Promise
         pdf.text(`Page ${idx + 1} / ${slices.length}`, A4_W_MM - 12, A4_H_MM - 6, { align: 'right' });
       }
     });
-    // Dans l'application Android : enregistré puis proposé au partage (WhatsApp, e-mail…)
-    if (isNativeApp()) await openPdfBlob(pdf.output('blob'), filename);
-    else pdf.save(filename);
+    return pdf.output('blob');
   } finally {
     document.body.removeChild(iframe);
   }
@@ -126,15 +139,20 @@ function paymentMarkHtml(invoice: Invoice): string {
   return '';
 }
 
-// Facture en PDF
-export async function downloadInvoicePdf(invoice: Invoice): Promise<void> {
+// Document complet de la facture (cachet et mention d'acompte compris)
+export function invoiceHtml(invoice: Invoice): string {
   const mark = paymentMarkHtml(invoice);
   const stampHtml = hasStamp(invoice) || mark
     ? `<div class="stamp">${mark}${hasStamp(invoice) ? `<img src="${cachetUrl}" alt="cachet"/>` : ''}</div>`
     : '';
-  const html = buildInvoiceHTML(invoice).replace('<div class="invoice-footer">', stampHtml + '<div class="invoice-footer">');
-  await downloadHtmlAsPdf(html, `Facture-${invoice.invoice_number}.pdf`);
+  return buildInvoiceHTML(invoice).replace('<div class="invoice-footer">', stampHtml + '<div class="invoice-footer">');
 }
+
+// Facture en PDF
+export async function downloadInvoicePdf(invoice: Invoice): Promise<void> {
+  await downloadHtmlAsPdf(invoiceHtml(invoice), `Facture-${invoice.invoice_number}.pdf`);
+}
+export const invoicePdfBlob = (invoice: Invoice) => htmlToPdfBlob(invoiceHtml(invoice));
 
 // Admin : imprimer (ou non) une facture de commande comme « définitive payée »
 export async function setInvoicePrintAsPaid(id: string, enabled: boolean): Promise<Invoice> {

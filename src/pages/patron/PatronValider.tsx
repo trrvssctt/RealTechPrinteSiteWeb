@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { CalendarDays, Check, CheckCircle2, ChevronRight, Clock, Coins, FileWarning, Loader2, Paperclip, Receipt, Truck, X } from 'lucide-react';
+import { CalendarDays, Check, CheckCircle2, ChevronRight, Clock, Coins, FileWarning, Loader2, Paperclip, Receipt, ShoppingCart, Truck, X } from 'lucide-react';
 import { achatsGet, achatsSend, type PoListItem } from '@/lib/achats';
+import { apiFetch } from '@/lib/api';
+import { payLabel } from '@/lib/patron';
 import { cn } from '@/lib/utils';
 import { dateFr, errMsg, fcfa } from '@/lib/immo';
 import { hours, monthLabel, rhGet, rhSend } from '@/lib/rh';
@@ -18,6 +20,20 @@ const KINDS = {
   depense: { label: 'Dépense', icon: Receipt, tone: 'bg-[#F2F4F7] text-[#344054]' },
 } as const;
 
+// Demandes des employés (application /equipe) : annulation de vente…
+interface StaffReq {
+  id: string; kind: 'order_cancel' | 'product_delete' | 'inventory'; entity_id: string; reason: string | null; reason_label: string | null;
+  created_at: string; requested_by_name: string | null; order_status: string | null; total: number | null; paid: number | null;
+  delivery: 'full' | 'partial' | 'none' | null; client_name: string | null; methods: string | null;
+}
+async function demandes<T>(path: string, body?: unknown): Promise<T> {
+  const r = await apiFetch(`/api/admin/demandes${path}`, body === undefined ? undefined : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Erreur ${r.status}`);
+  return j.data as T;
+}
+const DELIVERY_FR = { full: 'livrée', partial: 'livrée en partie', none: 'non livrée' } as const;
+
 /** Boîte de validation du patron : congés, justifications, heures sup, avances. */
 export default function PatronValider() {
   const { refreshPending } = usePatron();
@@ -28,10 +44,13 @@ export default function PatronValider() {
   const [open, setOpen] = useState<string | null>(null);
   const [pos, setPos] = useState<PoListItem[]>([]);
   const [rejectPo, setRejectPo] = useState<PoListItem | null>(null);
+  const [staff, setStaff] = useState<StaffReq[]>([]);
+  const [rejectStaff, setRejectStaff] = useState<StaffReq | null>(null);
 
   const load = useCallback(() => {
     rhGet<InboxItem[]>('/inbox').then(setItems).catch((e) => toast.error(errMsg(e)));
     achatsGet<PoListItem[]>('/orders?status=A_VALIDER').then(setPos).catch(() => setPos([]));
+    demandes<StaffReq[]>('').then(setStaff).catch(() => setStaff([]));
     refreshPending();
   }, [refreshPending]);
   useEffect(load, [load]);
@@ -55,23 +74,30 @@ export default function PatronValider() {
     catch (e) { toast.error(errMsg(e)); } finally { setBusy(null); }
   };
 
+  const approveStaff = async (r: StaffReq) => {
+    setBusy(r.id);
+    try { await demandes(`/${r.id}/approve`, {}); toast.success('Vente annulée'); load(); }
+    catch (e) { toast.error(errMsg(e)); } finally { setBusy(null); }
+  };
+
   const counts = (items || []).reduce<Record<string, number>>((m, i) => ({ ...m, [i.type]: (m[i.type] || 0) + 1 }), {});
   const shown = (items || []).filter((i) => !filter || i.type === filter);
   const shownPos = !filter || filter === 'achats' ? pos : [];
-  const total = (items?.length || 0) + pos.length;
+  const shownStaff = !filter || filter === 'ventes' ? staff : [];
+  const total = (items?.length || 0) + pos.length + staff.length;
 
   return (
     <div className="flex flex-col gap-3">
       <PageTitle title="Validations" subtitle={items ? `${total} demande(s) en attente` : undefined} />
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-        {[['', `Tout · ${total}`], ...(pos.length ? [['achats', `Achats · ${pos.length}`]] : []), ...Object.entries(KINDS).filter(([k]) => counts[k]).map(([k, v]) => [k, `${v.label} · ${counts[k]}`])].map(([k, l]) => (
+        {[['', `Tout · ${total}`], ...(staff.length ? [['ventes', `Ventes · ${staff.length}`]] : []), ...(pos.length ? [['achats', `Achats · ${pos.length}`]] : []), ...Object.entries(KINDS).filter(([k]) => counts[k]).map(([k, v]) => [k, `${v.label} · ${counts[k]}`])].map(([k, l]) => (
           <button key={k || 'all'} onClick={() => setFilter(k)}
             className={cn('shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold', filter === k ? 'border-[#0B57D0] bg-[#0B57D0] text-white' : 'border-[#E4E7EC] bg-white text-[#344054]')}>{l}</button>
         ))}
       </div>
 
       {!items && <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-gray-400" /></div>}
-      {items && shown.length === 0 && shownPos.length === 0 && (
+      {items && shown.length === 0 && shownPos.length === 0 && shownStaff.length === 0 && (
         <Card className="items-center py-10 text-center">
           <CheckCircle2 className="h-10 w-10 text-[#15803D]" />
           <p className="m-0 font-semibold">Aucune demande en attente</p>
@@ -79,6 +105,33 @@ export default function PatronValider() {
           <Link to="/patron" className="text-sm font-semibold text-[#0B57D0] no-underline">Revenir à l'accueil</Link>
         </Card>
       )}
+
+      {shownStaff.map((r) => (
+        <Card key={r.id} className="gap-3">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#6D28D9]"><ShoppingCart className="h-5 w-5" /></div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="m-0 truncate font-semibold">{r.client_name || 'Client'}</p>
+                <span className="shrink-0 rounded-full bg-[#EDE9FE] px-2 py-0.5 text-[11px] font-semibold text-[#6D28D9]">Annulation de vente</span>
+              </div>
+              <p className="m-0 text-xs text-[#5B6472]">CMD-{r.entity_id.slice(0, 8).toUpperCase()} · demandé par {r.requested_by_name || 'un employé'} · {dateFr(r.created_at, { day: 'numeric', month: 'short' })}</p>
+            </div>
+          </div>
+          <div className="rounded-xl bg-[#F9FAFB] p-3 text-sm">
+            <p className="m-0 text-lg font-bold">{fcfa(r.total)}</p>
+            <p className="m-0">{Number(r.paid) > 0 ? `Payé ${fcfa(r.paid)}${r.methods ? ` (${r.methods.split(', ').map(payLabel).join(', ')})` : ''}` : 'Rien payé'} · {DELIVERY_FR[r.delivery || 'none']}</p>
+            <p className="m-0 text-[#344054]">Motif : « {[r.reason_label, r.reason].filter(Boolean).join(' : ')} »</p>
+          </div>
+          <Muted>Même effet que l'annulation actuelle : le stock livré revient, l'argent reçu est à rendre, la facture est annulée.</Muted>
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => setRejectStaff(r)} className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#FDA29B] bg-white text-sm font-semibold text-[#B42318]"><X className="h-4 w-4" />Refuser</button>
+            <button onClick={() => approveStaff(r)} disabled={busy === r.id} className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#DC2626] text-sm font-semibold text-white disabled:opacity-60">
+              {busy === r.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}Annuler la vente
+            </button>
+          </div>
+        </Card>
+      ))}
 
       {shownPos.map((o) => (
         <Card key={o.id} className="gap-3">
@@ -103,7 +156,7 @@ export default function PatronValider() {
         </Card>
       ))}
 
-      {filter !== 'achats' && shown.map((i) => {
+      {filter !== 'achats' && filter !== 'ventes' && shown.map((i) => {
         const k = KINDS[i.type];
         const name = i.type === 'depense' ? i.employe || 'Employé' : `${i.first_name} ${i.last_name}`;
         const key = `${i.type}-${i.id}`;
@@ -160,6 +213,11 @@ export default function PatronValider() {
         );
       })}
 
+      <ReasonDialog
+        open={!!rejectStaff} onOpenChange={(o) => !o && setRejectStaff(null)} tone="destructive" label="Motif du refus"
+        title="Refuser l'annulation" description="La vente reste valable. L'employé voit votre motif dans son application." confirm="Confirmer le refus"
+        onConfirm={async (note) => { await demandes(`/${rejectStaff!.id}/reject`, { note }); toast.success('Demande refusée'); load(); }}
+      />
       <ReasonDialog
         open={!!rejectPo} onOpenChange={(o) => !o && setRejectPo(null)} tone="destructive" label="Motif du refus"
         title={`Refuser ${rejectPo?.number || ''}`} description="Le bon revient en brouillon chez la personne qui l'a préparé, avec votre motif." confirm="Confirmer le refus"

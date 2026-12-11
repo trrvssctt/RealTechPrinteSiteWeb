@@ -24,6 +24,11 @@ export default function PortailDemandes() {
     ...req.leaves.map((l) => ({ id: l.id, at: l.created_at, title: leaveTitle(l), sub: l.start_date === l.end_date ? dateFr(l.start_date) : `${dateFr(l.start_date)} → ${dateFr(l.end_date)}`, status: l.status, note: l.decision_note })),
     ...req.overtime.map((o) => ({ id: o.id, at: o.created_at, title: `Heures sup · ${hours(o.approved_minutes ?? o.minutes)}`, sub: dateFr(o.day), status: o.status, note: o.decision_note })),
     ...req.advances.map((a) => ({ id: a.id, at: a.created_at, title: `Avance · ${Number(a.amount).toLocaleString('fr-FR')} FCFA`, sub: `${a.months} mois`, status: a.status, note: a.decision_note })),
+    ...(req.staff || []).map((r) => ({
+      id: r.id, at: r.created_at,
+      title: r.kind === 'order_cancel' ? `Annulation · CMD-${r.entity_id.slice(0, 8).toUpperCase()}` : r.kind === 'product_delete' ? `Suppression · ${r.payload?.name || 'produit'}` : "Correction d'inventaire",
+      sub: [r.payload?.client, r.reason].filter(Boolean).join(' · ') || '—', status: r.status, note: r.decision_note,
+    })),
   ].sort((a, b) => b.at.localeCompare(a.at)) : [];
 
   return (

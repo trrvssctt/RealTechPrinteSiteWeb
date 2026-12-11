@@ -90,6 +90,11 @@ import EquipeLayout from "./pages/equipe/EquipeLayout";
 import EquipeLogin, { EquipeCode } from "./pages/equipe/EquipeLogin";
 import EquipeAccueil from "./pages/equipe/EquipeAccueil";
 import EquipeMoi, { EquipeBientot, EquipeNotifications, MoiPage } from "./pages/equipe/EquipeMoi";
+import EquipeVentes from "./pages/equipe/ventes/EquipeVentes";
+import EquipeNouvelleVente from "./pages/equipe/ventes/EquipeNouvelleVente";
+import EquipeCommande, { EquipeAnnuler, EquipeLivrer } from "./pages/equipe/ventes/EquipeCommande";
+import EquipeFacture from "./pages/equipe/ventes/EquipeFacture";
+import EquipeClient from "./pages/equipe/ventes/EquipeClient";
 import PatronLayout from "./pages/patron/PatronLayout";
 import PatronAccueil from "./pages/patron/PatronAccueil";
 import PatronVentes from "./pages/patron/PatronVentes";
@@ -334,7 +339,13 @@ const App = () => (
             <Route path="/equipe" element={<EquipeLayout />}>
               <Route index element={<EquipeAccueil />} />
               <Route path="notifications" element={<EquipeNotifications />} />
-              <Route path="ventes" element={<EquipeBientot title="Ventes" what="L'enregistrement des ventes, les encaissements et les livraisons" />} />
+              <Route path="ventes" element={<EquipeVentes />} />
+              <Route path="ventes/nouvelle" element={<EquipeNouvelleVente />} />
+              <Route path="ventes/commande/:id" element={<EquipeCommande />} />
+              <Route path="ventes/commande/:id/livrer" element={<EquipeLivrer />} />
+              <Route path="ventes/commande/:id/annuler" element={<EquipeAnnuler />} />
+              <Route path="ventes/facture/:id" element={<EquipeFacture />} />
+              <Route path="ventes/client/:id" element={<EquipeClient />} />
               <Route path="stock" element={<EquipeBientot title="Stock" what="Le catalogue, la création de produits et les inventaires" />} />
               <Route path="moi" element={<EquipeMoi />} />
               <Route path="moi/conges" element={<MoiPage title="Mes congés"><PortailConges /></MoiPage>} />

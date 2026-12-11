@@ -101,7 +101,7 @@ export function MoiPage({ title, children }: { title: string; children: ReactNod
 
 // ─── E4 · Notifications ─────────────────────────────────────────────────────
 const NOTIF_LOOK: Record<EquipeNotif['kind'], ComponentType<{ className?: string }>> = {
-  leave: CalendarDays, overtime: Clock, advance: Banknote, depense: Receipt, order: Truck, stock: Box,
+  leave: CalendarDays, overtime: Clock, advance: Banknote, depense: Receipt, order: Truck, stock: Box, staff: ShoppingCart,
 };
 const NOTIF_TONE = { green: 'bg-[#DCFCE7] text-[#15803D]', red: 'bg-[#FEE4E2] text-[#B42318]', blue: 'bg-[#EAF1FE] text-[#0B57D0]', orange: 'bg-[#FEF0C7] text-[#B54708]' };
 

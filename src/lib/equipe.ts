@@ -1,7 +1,9 @@
 // Application des employés (/equipe) : même session que le portail employé
 // (jeton « portalToken »), plus un code de déverrouillage à 4 chiffres gardé
 // sur le téléphone.
-import { PORTAL_TOKEN, pGet, type PortalMe } from '@/lib/portail';
+import { API_BASE } from '@/lib/api';
+import { PORTAL_TOKEN, pGet, pSend, portalToken, type PortalMe } from '@/lib/portail';
+import type { Invoice } from '@/lib/invoiceTemplate';
 
 export type EquipeMe = PortalMe & { can_work: boolean };
 
@@ -15,7 +17,7 @@ export interface EquipeHome {
 }
 
 export interface EquipeNotif {
-  id: string; kind: 'leave' | 'overtime' | 'advance' | 'depense' | 'order' | 'stock';
+  id: string; kind: 'leave' | 'overtime' | 'advance' | 'depense' | 'order' | 'stock' | 'staff';
   tone: 'green' | 'red' | 'blue' | 'orange'; title: string; body: string; at: string; link: string | null;
 }
 
@@ -72,3 +74,93 @@ export function forgetDevice() {
 
 export const firstName = (me: { first_name: string }) => me.first_name.split(' ')[0];
 export const fullName = (me: { first_name: string; last_name: string }) => `${me.first_name} ${me.last_name}`.trim();
+
+// ─── Ventes (phase 2) ───────────────────────────────────────────────────────
+// Lectures : /api/portail/work/… ; écritures : routes admin existantes, même jeton.
+export async function aSend<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH', path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { Authorization: `Bearer ${portalToken() || ''}` };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const r = await fetch(`${API_BASE}/api/admin${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) {
+    localStorage.removeItem(PORTAL_TOKEN);
+    window.location.href = '/equipe/connexion';
+  }
+  if (!r.ok) throw new Error(frError(j.error) || `Erreur ${r.status}`);
+  return (j.data ?? j.client ?? j) as T;
+}
+// Quelques messages techniques de l'API traduits pour l'écran
+function frError(e?: string) {
+  if (!e) return e;
+  if (e === 'phone already exists') return 'Ce numéro de téléphone a déjà un client';
+  if (e === 'email already exists') return 'Cet e-mail a déjà un client';
+  if (e === 'full_name required') return 'Le nom du client est obligatoire';
+  if (e === 'phone required') return 'Le téléphone du client est obligatoire';
+  return e;
+}
+export const wGet = <T>(path: string) => pGet<T>(`/work${path}`);
+export const wSend = <T>(path: string, body?: unknown) => pSend<T>('POST', `/work${path}`, body);
+
+export type Delivery = 'full' | 'partial' | 'none';
+export interface OrderCard {
+  id: string; status: 'pending' | 'in_progress' | 'completed' | 'cancelled'; total: number; paid: number; placed_at: string;
+  client_id: string | null; client_name: string; client_phone: string | null; delivery: Delivery; n_items: number;
+  last_method: string | null; sale_type: string | null; cancel_requested: boolean;
+}
+export interface OrderItem { id: number; product_id: string | null; service_id: string | null; name: string; unit_price: number; quantity: number; total: number; image_url: string | null; delivered_qty: number | null }
+export interface OrderDetail extends OrderCard {
+  created_by_name: string | null; client_address: string | null; discount: number; notes: string | null;
+  completed_at: string | null; cancelled_at: string | null; cancel_reason: string | null;
+  items: OrderItem[];
+  payments: { id: string; method: string | null; amount: number; paid_at: string; by_name: string | null }[];
+  deliveries: { at: string; by: string | null; handed_to: string | null; proof_url: string | null; items: { product_id: string; name: string | null; qty: number }[] }[];
+  invoice: { id: string; invoice_number: string } | null;
+  cancel_request: { id: string; status: string; reason_code: string; reason: string; decision_note: string | null; created_at: string; decided_at: string | null; by_name: string | null } | null;
+}
+export interface ClientRow { id: string; full_name: string; phone: string | null; address: string | null; orders: number; due: number; last_order_at: string | null }
+export interface ClientDetail { id: string; full_name: string; phone: string | null; email: string | null; address: string | null; orders: number; spent: number; due: number; recent: OrderCard[] }
+export interface CatalogProduct { id: string; name: string; sku: string | null; price: number; stock: number; image_url: string | null }
+export interface CatalogService { id: string; name: string; price: number }
+export interface InvoiceRow {
+  id: string; invoice_number: string; invoice_type: 'definitive' | 'acompte' | 'proforma'; status: 'issued' | 'converted' | 'cancelled';
+  order_id: string | null; converted_order_id: string | null; issued_at: string; client: Invoice['client']; total_amount: number; paid: number;
+}
+
+export const orderRef = (id: string) => `CMD-${id.slice(0, 8).toUpperCase()}`;
+export const due = (o: { total: number; paid: number }) => Math.max(0, Math.round(o.total - o.paid));
+export const paidPct = (o: { total: number; paid: number }) => (o.total > 0 ? Math.min(100, Math.round((o.paid / o.total) * 100)) : 100);
+/** Montant court à la façon des maquettes : « 133 500 F ». */
+export const F = (n: number | string | null | undefined) =>
+  `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(Number(n) || 0)).replace(/[\u202f\u00a0]/g, ' ')} F`;
+
+export type OrderTone = 'blue' | 'orange' | 'green' | 'gray' | 'violet';
+/** État affiché d'une vente : ce qu'il reste à faire d'abord. */
+export function orderState(o: OrderCard): { label: string; tone: OrderTone } {
+  if (o.status === 'cancelled') return { label: 'Annulée', tone: 'gray' };
+  if (o.cancel_requested) return { label: 'Annulation demandée', tone: 'violet' };
+  if (o.delivery !== 'full') return { label: o.delivery === 'partial' ? 'Livrée en partie' : 'À livrer', tone: 'blue' };
+  if (due(o) > 0) return { label: 'À encaisser', tone: 'orange' };
+  return { label: 'Livrée', tone: 'green' };
+}
+
+export const PAY_METHODS = [
+  { id: 'cash', label: 'Espèces' },
+  { id: 'wave', label: 'Wave' },
+  { id: 'orange_money', label: 'Orange Money' },
+  { id: 'transfer', label: 'Virement' },
+  { id: 'cheque', label: 'Chèque' },
+] as const;
+export type PayMethodId = typeof PAY_METHODS[number]['id'];
+export const payName = (m: string | null | undefined) =>
+  PAY_METHODS.find((p) => p.id === m)?.label || ({ card: 'Carte', especes: 'Espèces', om: 'Orange Money', virement: 'Virement' } as Record<string, string>)[m || ''] || m || '';
+
+/** Lien WhatsApp vers un numéro sénégalais (9 chiffres → +221). */
+export const waLink = (phone: string, text?: string) =>
+  `https://wa.me/${phone.replace(/\D/g, '').replace(/^(?!221)(\d{9})$/, '221$1')}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+/** « 774551290 » → « 77 455 12 90 » (numéros sénégalais), sinon tel quel. */
+export const fmtPhone = (p: string | null | undefined) => {
+  if (!p) return '';
+  const d = p.replace(/\D/g, '').replace(/^221(?=\d{9}$)/, '');
+  return d.length === 9 ? `${d.slice(0, 2)} ${d.slice(2, 5)} ${d.slice(5, 7)} ${d.slice(7)}` : p;
+};
+export const telLink = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;

@@ -57,7 +57,8 @@ export default function PatronLayout() {
     Promise.all([
       rhGet<{ pending: { total: number } }>('/dashboard').then((d) => d.pending.total).catch(() => 0),
       achatsGet<{ orders: { to_validate: number } }>('/summary').then((d) => d.orders.to_validate).catch(() => 0),
-    ]).then(([a, b]) => setPending(a + b));
+      apiFetch('/api/admin/demandes').then((r) => (r.ok ? r.json() : { data: [] })).then((j) => (j.data || []).length).catch(() => 0),
+    ]).then(([a, b, c]) => setPending(a + b + c));
   }, []);
 
   // Badges : au démarrage, toutes les minutes et au retour dans l'app

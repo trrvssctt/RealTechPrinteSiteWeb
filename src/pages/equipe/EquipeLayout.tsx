@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { ArrowLeft, Banknote, Bell, Box, Camera, ClipboardList, Home, Loader2, Plus, Receipt, ShoppingCart, User, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { Drawer, DrawerContent } from '@/components/ui/drawer';
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
 import { cn } from '@/lib/utils';
 import { pGet, pSend, portalToken } from '@/lib/portail';
 import { biometricAvailable, setupBackButton, setupStatusBar, verifyBiometric } from '@/lib/native';
@@ -75,13 +75,17 @@ export default function EquipeLayout() {
     { to: '/equipe/moi', label: 'Moi', icon: User, show: true },
   ].filter((t) => t.show);
   // Les écrans de détail ont leur propre barre de titre : pas d'en-tête ni de bouton « + »
-  const root = ['/equipe', '/equipe/ventes', '/equipe/stock', '/equipe/moi'].includes(pathname.replace(/\/$/, ''));
-  const showFab = me.can_work && root && pathname !== '/equipe/moi';
+  const path = pathname.replace(/\/$/, '');
+  const root = ['/equipe', '/equipe/ventes', '/equipe/stock', '/equipe/moi'].includes(path);
+  const header = path === '/equipe' || path === '/equipe/moi';
+  // Parcours de vente (nouvelle vente, commande, facture…) : plein écran, sans barre d'onglets
+  const flow = path.startsWith('/equipe/ventes/');
+  const showFab = me.can_work && root && path !== '/equipe/moi';
 
   return (
     <div className="min-h-screen bg-[#F4F6FA] text-[#101828]">
       <div className="mx-auto flex min-h-screen max-w-md flex-col">
-        {root && (
+        {header && (
           <header className="sticky top-0 z-30 flex shrink-0 items-center gap-3 border-b border-[#E4E7EC] bg-white px-4 pb-2.5 pt-[calc(env(safe-area-inset-top)+10px)]">
             <Link to="/equipe/moi" className="no-underline"><Avatar me={me} /></Link>
             <div className="min-w-0 flex-1">
@@ -95,7 +99,7 @@ export default function EquipeLayout() {
           </header>
         )}
 
-        <main className={cn('flex-1 px-4 pb-28', root ? 'pt-4' : 'pt-0')}>
+        <main className={cn('flex-1 px-4', flow ? 'pb-6' : 'pb-28', header ? 'pt-4' : root ? 'pt-[calc(env(safe-area-inset-top)+14px)]' : 'pt-0')}>
           <Outlet context={{ me, reload, base: '/equipe/moi', unread, refreshUnread } satisfies EquipeCtx} />
         </main>
 
@@ -106,7 +110,7 @@ export default function EquipeLayout() {
           </button>
         )}
 
-        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E4E7EC] bg-white pb-[env(safe-area-inset-bottom)]">
+        <nav hidden={flow} className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E4E7EC] bg-white pb-[env(safe-area-inset-bottom)]">
           <div className="mx-auto flex max-w-md gap-1 px-2 py-1.5">
             {tabs.map((t) => (
               <NavLink key={t.to} to={t.to} end={t.end}
@@ -125,10 +129,10 @@ export default function EquipeLayout() {
 }
 
 // ─── E3 · Bouton « + » ──────────────────────────────────────────────────────
-// Les écrans de vente, produit, inventaire et dépense arrivent avec les phases 2 à 4.
+// Les écrans de produit, inventaire et dépense arrivent avec les phases 3 et 4.
 export const PLUS_ACTIONS: { label: string; hint: string; icon: typeof Plus; tone: string; to: string | null }[] = [
-  { label: 'Nouvelle vente', hint: 'Client, articles, paiement', icon: ShoppingCart, tone: 'text-[#0B57D0]', to: null },
-  { label: 'Encaisser', hint: 'Une vente déjà enregistrée', icon: Banknote, tone: 'text-[#15803D]', to: null },
+  { label: 'Nouvelle vente', hint: 'Client, articles, paiement', icon: ShoppingCart, tone: 'text-[#0B57D0]', to: '/equipe/ventes/nouvelle' },
+  { label: 'Encaisser', hint: 'Une vente déjà enregistrée', icon: Banknote, tone: 'text-[#15803D]', to: '/equipe/ventes?tab=collect' },
   { label: 'Nouveau produit', hint: 'Photo, nom, prix', icon: Camera, tone: 'text-[#6D28D9]', to: null },
   { label: 'Inventaire', hint: 'Compter le stock', icon: ClipboardList, tone: 'text-[#0F766E]', to: null },
   { label: 'Nouvelle dépense', hint: 'Envoyée au patron', icon: Receipt, tone: 'text-[#C2410C]', to: null },
@@ -141,7 +145,8 @@ function PlusSheet({ open, onClose, go }: { open: boolean; onClose: () => void; 
       <DrawerContent>
         <div className="mx-auto w-full max-w-md px-4 pb-[calc(env(safe-area-inset-bottom)+16px)]">
           <div className="flex items-center justify-between py-3">
-            <h2 className="m-0 text-xl font-bold">Que voulez-vous faire ?</h2>
+            <DrawerTitle className="m-0 text-xl font-bold">Que voulez-vous faire ?</DrawerTitle>
+            <DrawerDescription className="sr-only">Actions rapides</DrawerDescription>
             <button aria-label="Fermer" onClick={onClose} className="p-1"><X className="h-6 w-6" /></button>
           </div>
           {PLUS_ACTIONS.map((a) => (

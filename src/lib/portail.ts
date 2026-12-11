@@ -91,6 +91,10 @@ export interface PortalMe {
   last_payslip: { id: string; number: string; net: string; period: string; paid_at: string | null } | null;
   pay_day: number;
 }
-export interface PortalRequests { leaves: Leave[]; overtime: Overtime[]; advances: Advance[] }
+export interface StaffRequest {
+  id: string; kind: 'order_cancel' | 'product_delete' | 'inventory'; entity_id: string; reason_code: string | null; reason: string | null;
+  payload: { client?: string; total?: number; name?: string }; status: 'EN_ATTENTE' | 'VALIDEE' | 'REFUSEE' | 'ANNULEE'; decision_note: string | null; created_at: string;
+}
+export interface PortalRequests { leaves: Leave[]; overtime: Overtime[]; advances: Advance[]; staff?: StaffRequest[] }
 export interface PortalSlip { id: string; number: string; gross: string; deductions: string; net: string; paid_at: string | null; sent_at: string | null; period: string; run_status: string }
 export interface ToJustify { day: string; type: 'ABSENCE' | 'RETARD'; clock_in?: string; late_minutes?: number; deduction: string }
