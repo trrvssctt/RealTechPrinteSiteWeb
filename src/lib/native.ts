@@ -25,6 +25,11 @@ type CapPlugins = {
     exitApp: () => Promise<void>;
   };
   PatronConfig?: { info: () => Promise<{ pushReady: boolean }> };
+  // Empreinte digitale (plugin capacitor-native-biometric, présent dans l'application des employés)
+  NativeBiometric?: {
+    isAvailable: () => Promise<{ isAvailable: boolean }>;
+    verifyIdentity: (o: { reason?: string; title?: string; subtitle?: string; negativeButtonText?: string }) => Promise<void>;
+  };
   StatusBar?: { setStyle: (o: { style: 'LIGHT' | 'DARK' | 'DEFAULT' }) => Promise<void>; setBackgroundColor: (o: { color: string }) => Promise<void> };
 };
 type Cap = { isNativePlatform?: () => boolean; getPlatform?: () => string; Plugins?: CapPlugins };
@@ -57,7 +62,7 @@ export function setupBackButton() {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       return;
     }
-    if (canGoBack && window.location.pathname !== '/patron') window.history.back();
+    if (canGoBack && !['/patron', '/equipe'].includes(window.location.pathname.replace(/\/$/, ''))) window.history.back();
     else App.exitApp();
   })).catch(() => {});
 }
@@ -178,4 +183,21 @@ export async function forgetPushDevice() {
     body: JSON.stringify({ token }),
   }).catch(() => {});
   localStorage.removeItem(TOKEN_KEY);
+}
+
+// ─── Empreinte digitale ──────────────────────────────────────────────────────
+export async function biometricAvailable(): Promise<boolean> {
+  const { NativeBiometric } = plugins();
+  if (!isNativeApp() || !NativeBiometric) return false;
+  try { return (await NativeBiometric.isAvailable()).isAvailable; } catch { return false; }
+}
+
+/** Demande l'empreinte ; renvoie true si elle est reconnue. */
+export async function verifyBiometric(reason: string): Promise<boolean> {
+  const { NativeBiometric } = plugins();
+  if (!NativeBiometric) return false;
+  try {
+    await NativeBiometric.verifyIdentity({ reason, title: 'RealTech', subtitle: reason, negativeButtonText: 'Utiliser mon code' });
+    return true;
+  } catch { return false; }
 }

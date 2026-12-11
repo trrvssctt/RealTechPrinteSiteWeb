@@ -93,8 +93,8 @@ export default function PatronLayout() {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#F4F6FA] p-6 text-center">
         <p className="text-lg font-semibold text-gray-900">Accès réservé à l'administrateur</p>
-        <p className="text-sm text-gray-500">Cette application est destinée au gérant. Les employés utilisent leur espace sur le site.</p>
-        <Link to="/portail" className="text-sm font-semibold text-[#0B57D0]">Aller à mon espace employé</Link>
+        <p className="text-sm text-gray-500">Cette application est destinée au gérant. Les employés ont leur propre application.</p>
+        <Link to="/equipe" className="text-sm font-semibold text-[#0B57D0]">Ouvrir l'application des employés</Link>
       </div>
     );
   }

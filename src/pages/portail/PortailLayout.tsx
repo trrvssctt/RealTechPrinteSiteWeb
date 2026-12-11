@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Outlet, useNavigate, useOutletContext } from 'react-router-dom';
 import { CalendarDays, Coins, FileText, FileWarning, FolderOpen, Home, Loader2, LogOut, Send, Timer, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -6,7 +6,9 @@ import { PORTAL_TOKEN, pGet, pSend, portalToken, type PortalMe } from '@/lib/por
 import { setupStatusBar } from '@/lib/native';
 import logoRealtech from '../../../assets/logo_realtech.png';
 
-export type PortalCtx = { me: PortalMe; reload: () => void };
+export type PortalCtx = { me: PortalMe; reload: () => void; base?: string };
+// Pages affichées dans l'application des employés : sa barre de titre remplace le grand titre
+export const EmbeddedPortal = createContext(false);
 export const usePortal = () => useOutletContext<PortalCtx>();
 
 const MENU = [
@@ -108,6 +110,15 @@ export function PCard({ children, className }: { children: ReactNode; className?
   return <div className={cn('rounded-2xl border bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.05)]', className)}>{children}</div>;
 }
 export function PTitle({ icon: Icon, title, subtitle, action }: { icon?: ComponentType<{ className?: string }>; title: string; subtitle?: ReactNode; action?: ReactNode }) {
+  const embedded = useContext(EmbeddedPortal);
+  if (embedded) {
+    return subtitle || action ? (
+      <div className="mb-4 flex items-center justify-between gap-3">
+        {subtitle ? <p className="m-0 text-sm text-gray-500">{subtitle}</p> : <span />}
+        {action}
+      </div>
+    ) : null;
+  }
   return (
     <div className="mb-5 flex items-center justify-between gap-3">
       <div className="flex items-center gap-3">

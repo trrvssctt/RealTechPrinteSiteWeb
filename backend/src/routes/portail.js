@@ -121,8 +121,10 @@ router.get('/me', wrap(async (req, res) => {
   const att = d.attendance.find((a) => String(a.day) === today) || null;
   const pending = [...d.leaves, ...d.overtime, ...d.advances].filter((x) => x.status === 'EN_ATTENTE').length;
   const activeAdvance = d.advances.find((a) => a.status === 'EN_COURS') || null;
+  const { can_work } = await workAccess(req);
   res.json({
     data: {
+      can_work,
       id: d.id, matricule: d.matricule, first_name: d.first_name, last_name: d.last_name, phone: d.phone, email: d.email,
       position: d.position, department: d.department, company: d.company, company_name: s.companies[d.company]?.name,
       hire_date: d.hire_date, address: d.address, emergency_name: d.emergency_name, emergency_phone: d.emergency_phone,
@@ -144,6 +146,122 @@ router.get('/me', wrap(async (req, res) => {
       pay_day: s.pay_day,
     },
   });
+}));
+
+// ── Application des employés : accueil, notifications ─────────────────────
+// « Travail » (ventes, stock…) : comptes au rôle employé de RealTech Print.
+// Les autres (Al Bouraq, atelier sans compte) n'ont que leur espace personnel.
+async function workAccess(req) {
+  const { rows } = await q(
+    `SELECT e.company, COALESCE(array_agg(lower(r.name)) FILTER (WHERE r.name IS NOT NULL), '{}') AS roles
+       FROM app.hr_employees e
+       LEFT JOIN app.user_roles ur ON ur.user_id = e.user_id
+       LEFT JOIN app.roles r ON r.id = ur.role_id
+      WHERE e.id = $1 GROUP BY e.company`, [req.employeeId]);
+  const r = rows[0] || { roles: [], company: null };
+  const staff = r.roles.some((x) => ['admin', 'employe', 'employé', 'employee', 'staff'].includes(x));
+  return { can_work: staff && r.company === 'realtech', roles: r.roles };
+}
+
+const LEAVE_LABEL = { ANNUEL: 'Congé annuel', MALADIE: 'Congé maladie', MATERNITE: 'Congé maternité', PERMISSION: 'Permission', SANS_SOLDE: 'Congé sans solde', JUSTIFICATION: 'Justification' };
+const PAID_SQL = `COALESCE((SELECT sum(p.amount) FROM app.payments p WHERE p.order_id = o.id AND p.status = 'paid'), 0)`;
+const DAY_SQL = `(now() AT TIME ZONE 'Africa/Dakar')::date`;
+const dayFr = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+// Ce qui attend une réponse du patron (congés, heures sup, avances, dépenses)
+async function myPending(req) {
+  const { rows } = await q(
+    `SELECT * FROM (
+       SELECT 'leave' AS kind, kind AS sub, start_date::text AS day, NULL::numeric AS amount, created_at FROM app.hr_leaves WHERE employee_id = $1 AND status = 'EN_ATTENTE'
+       UNION ALL SELECT 'overtime', NULL, day::text, NULL, created_at FROM app.hr_overtime WHERE employee_id = $1 AND status = 'EN_ATTENTE'
+       UNION ALL SELECT 'advance', kind, NULL, amount, created_at FROM app.hr_advances WHERE employee_id = $1 AND status = 'EN_ATTENTE'
+       UNION ALL SELECT 'depense', categorie, NULL, montant, created_at FROM app.depenses WHERE created_by = $2 AND statut = 'en_attente'
+     ) x ORDER BY created_at`, [req.employeeId, req.userId]);
+  const label = (x) => x.kind === 'leave' ? `${LEAVE_LABEL[x.sub] || 'Congé'} du ${dayFr(x.day)}`
+    : x.kind === 'overtime' ? `Heures sup du ${dayFr(x.day)}`
+      : x.kind === 'advance' ? `${x.sub === 'PRET' ? 'Prêt' : 'Avance'} de ${Number(x.amount).toLocaleString('fr-FR')} F`
+        : `Dépense de ${Number(x.amount).toLocaleString('fr-FR')} F`;
+  return { count: rows.length, first: rows[0] ? label(rows[0]).replace(/[\u202f\u00a0]/g, ' ') : null };
+}
+
+router.get('/home', wrap(async (req, res) => {
+  const access = await workAccess(req);
+  const pending = await myPending(req);
+  if (!access.can_work) return res.json({ data: { ...access, pending } });
+  const [deliver, collect, stock, mine] = await Promise.all([
+    q(`SELECT count(*)::int AS n, (array_agg(COALESCE(NULLIF(o.metadata->'customer'->>'name', ''), 'Client de passage') ORDER BY o.placed_at))[1:3] AS names
+         FROM app.orders o WHERE o.status IN ('pending','in_progress')`),
+    q(`SELECT count(*)::int AS n, COALESCE(sum(due), 0) AS due FROM (
+         SELECT o.total_amount - ${PAID_SQL} AS due FROM app.orders o WHERE o.status <> 'cancelled') x WHERE due > 0.5`),
+    q(`SELECT count(*)::int AS n, count(*) FILTER (WHERE stock <= 0)::int AS out
+         FROM app.products WHERE deleted_at IS NULL AND is_active AND stock <= COALESCE(threshold, 5)`),
+    q(`SELECT (SELECT count(*) FROM app.orders o WHERE o.created_by = $1 AND o.status <> 'cancelled' AND (o.placed_at AT TIME ZONE 'Africa/Dakar')::date = ${DAY_SQL})::int AS sales,
+              (SELECT COALESCE(sum(o.total_amount), 0) FROM app.orders o WHERE o.created_by = $1 AND o.status <> 'cancelled' AND (o.placed_at AT TIME ZONE 'Africa/Dakar')::date = ${DAY_SQL}) AS sold,
+              (SELECT COALESCE(sum(p.amount), 0) FROM app.payments p WHERE p.created_by = $1 AND p.status = 'paid' AND (p.created_at AT TIME ZONE 'Africa/Dakar')::date = ${DAY_SQL}) AS collected`, [req.userId]),
+  ]);
+  res.json({
+    data: {
+      ...access, pending,
+      to_deliver: { count: deliver.rows[0].n, names: deliver.rows[0].names || [] },
+      to_collect: { count: collect.rows[0].n, due: Number(collect.rows[0].due) },
+      low_stock: { count: stock.rows[0].n, out: stock.rows[0].out },
+      today: { sales: mine.rows[0].sales, sold: Number(mine.rows[0].sold), collected: Number(mine.rows[0].collected) },
+    },
+  });
+}));
+
+// Notifications : réponses du patron (30 derniers jours), commandes à livrer, ruptures
+router.get('/notifications', wrap(async (req, res) => {
+  const access = await workAccess(req);
+  const out = [];
+  const { rows: hrRows } = await q(
+    `SELECT 'leave' AS kind, id, kind AS sub, start_date::text AS a, end_date::text AS b, NULL::numeric AS amount, status, decision_note, decided_at FROM app.hr_leaves
+       WHERE employee_id = $1 AND decided_at > now() - interval '30 days' AND status IN ('VALIDEE','REFUSEE')
+     UNION ALL SELECT 'overtime', id, NULL, day::text, NULL, NULL, status, decision_note, decided_at FROM app.hr_overtime
+       WHERE employee_id = $1 AND decided_at > now() - interval '30 days' AND status IN ('VALIDEE','REFUSEE')
+     UNION ALL SELECT 'advance', id, kind, NULL, NULL, amount, status, decision_note, decided_at FROM app.hr_advances
+       WHERE employee_id = $1 AND decided_at > now() - interval '30 days' AND status IN ('EN_COURS','REMBOURSEE','REFUSEE')
+     UNION ALL SELECT 'depense', id, categorie, description, NULL, montant, statut, commentaire_admin, validated_at FROM app.depenses
+       WHERE created_by = $2 AND validated_at > now() - interval '30 days' AND statut IN ('valide','rejete')`,
+    [req.employeeId, req.userId]);
+  for (const r of hrRows) {
+    const ok = !['REFUSEE', 'rejete'].includes(r.status);
+    const note = r.decision_note ? ` : « ${r.decision_note} »` : '';
+    const money = r.amount != null ? `${Number(r.amount).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} F` : '';
+    const what = r.kind === 'leave' ? `${LEAVE_LABEL[r.sub] || 'Congé'} du ${dayFr(r.a)}${r.b && r.b !== r.a ? ` au ${dayFr(r.b)}` : ''}`
+      : r.kind === 'overtime' ? `Heures sup du ${dayFr(r.a)}`
+        : r.kind === 'advance' ? `${r.sub === 'PRET' ? 'Prêt' : 'Avance'} de ${money}`
+          : `${r.a || r.sub || 'Dépense'} · ${money}`;
+    // Libellés accordés : « Congé accepté », « Avance acceptée », « Heures sup acceptées »…
+    const head = r.kind === 'leave' ? (r.sub === 'JUSTIFICATION' ? ['Justification acceptée', 'Justification refusée'] : ['Congé accepté', 'Congé refusé'])
+      : r.kind === 'overtime' ? ['Heures sup acceptées', 'Heures sup refusées']
+        : r.kind === 'advance' ? (r.sub === 'PRET' ? ['Prêt accepté', 'Prêt refusé'] : ['Avance acceptée', 'Avance refusée'])
+          : ['Dépense validée', 'Dépense refusée'];
+    out.push({
+      id: `${r.kind}:${r.id}`, kind: r.kind, tone: ok ? 'green' : 'red', at: r.decided_at,
+      title: head[ok ? 0 : 1],
+      body: ok ? `${what} : ${head[0].split(' ').pop()} par le patron.` : `${what}${note || ` : ${head[1].split(' ').pop()} par le patron.`}`,
+      link: r.kind === 'depense' ? null : '/equipe/moi/demandes',
+    });
+  }
+  if (access.can_work) {
+    const [orders, low] = await Promise.all([
+      q(`SELECT o.id, o.placed_at, COALESCE(NULLIF(o.metadata->'customer'->>'name', ''), 'Client de passage') AS client
+           FROM app.orders o WHERE o.status IN ('pending','in_progress') ORDER BY o.placed_at DESC LIMIT 20`),
+      q(`SELECT id, name, stock, updated_at FROM app.products
+          WHERE deleted_at IS NULL AND is_active AND stock <= COALESCE(threshold, 5) ORDER BY stock, name LIMIT 20`),
+    ]);
+    orders.rows.forEach((o) => out.push({
+      id: `order:${o.id}`, kind: 'order', tone: 'blue', at: o.placed_at,
+      title: 'Commande à livrer', body: `#${o.id.slice(0, 8)} · ${o.client} attend sa livraison.`, link: null,
+    }));
+    low.rows.forEach((p) => out.push({
+      id: `stock:${p.id}:${p.stock}`, kind: 'stock', tone: 'orange', at: p.updated_at,
+      title: p.stock <= 0 ? 'Rupture de stock' : 'Stock bas', body: p.stock <= 0 ? `${p.name} : plus aucune unité.` : `${p.name} : plus que ${p.stock} unité${p.stock > 1 ? 's' : ''}.`, link: null,
+    }));
+  }
+  out.sort((a, b) => new Date(b.at) - new Date(a.at));
+  res.json({ data: out.slice(0, 60) });
 }));
 
 // ── Pointage ────────────────────────────────────────────────────────────────

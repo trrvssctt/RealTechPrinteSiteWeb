@@ -13,7 +13,9 @@ async function pFetch(path: string, init?: RequestInit) {
   const r = await fetch(`${API_BASE}/api/portail${path}`, { ...init, headers });
   if (r.status === 401 && path !== '/login') {
     localStorage.removeItem(PORTAL_TOKEN);
-    if (!window.location.pathname.startsWith('/portail/connexion')) window.location.href = '/portail/connexion';
+    // Application des employés (/equipe) ou ancien portail (/portail)
+    const login = window.location.pathname.startsWith('/equipe') ? '/equipe/connexion' : '/portail/connexion';
+    if (!window.location.pathname.startsWith(login)) window.location.href = login;
   }
   return r;
 }

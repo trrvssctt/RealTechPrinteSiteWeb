@@ -86,6 +86,10 @@ import PortailBulletins from "./pages/portail/PortailBulletins";
 import PortailDocuments from "./pages/portail/PortailDocuments";
 import PortailProfil from "./pages/portail/PortailProfil";
 import PortailDemandes from "./pages/portail/PortailDemandes";
+import EquipeLayout from "./pages/equipe/EquipeLayout";
+import EquipeLogin, { EquipeCode } from "./pages/equipe/EquipeLogin";
+import EquipeAccueil from "./pages/equipe/EquipeAccueil";
+import EquipeMoi, { EquipeBientot, EquipeNotifications, MoiPage } from "./pages/equipe/EquipeMoi";
 import PatronLayout from "./pages/patron/PatronLayout";
 import PatronAccueil from "./pages/patron/PatronAccueil";
 import PatronVentes from "./pages/patron/PatronVentes";
@@ -322,6 +326,25 @@ const App = () => (
               <Route path="documents" element={<PortailDocuments />} />
               <Route path="profil" element={<PortailProfil />} />
               <Route path="demandes" element={<PortailDemandes />} />
+            </Route>
+
+            {/* Application des employés : connexion par téléphone + code, puis code de déverrouillage */}
+            <Route path="/equipe/connexion" element={<EquipeLogin />} />
+            <Route path="/equipe/code" element={<EquipeCode />} />
+            <Route path="/equipe" element={<EquipeLayout />}>
+              <Route index element={<EquipeAccueil />} />
+              <Route path="notifications" element={<EquipeNotifications />} />
+              <Route path="ventes" element={<EquipeBientot title="Ventes" what="L'enregistrement des ventes, les encaissements et les livraisons" />} />
+              <Route path="stock" element={<EquipeBientot title="Stock" what="Le catalogue, la création de produits et les inventaires" />} />
+              <Route path="moi" element={<EquipeMoi />} />
+              <Route path="moi/conges" element={<MoiPage title="Mes congés"><PortailConges /></MoiPage>} />
+              <Route path="moi/demandes" element={<MoiPage title="Mes demandes"><PortailDemandes /></MoiPage>} />
+              <Route path="moi/heures-sup" element={<MoiPage title="Heures sup"><PortailHeuresSup /></MoiPage>} />
+              <Route path="moi/avance" element={<MoiPage title="Avance sur salaire"><PortailAvance /></MoiPage>} />
+              <Route path="moi/justifier" element={<MoiPage title="Justifier une absence"><PortailJustifier /></MoiPage>} />
+              <Route path="moi/bulletins" element={<MoiPage title="Mes bulletins"><PortailBulletins /></MoiPage>} />
+              <Route path="moi/documents" element={<MoiPage title="Documents et contrat"><PortailDocuments /></MoiPage>} />
+              <Route path="moi/profil" element={<MoiPage title="Mon profil"><PortailProfil /></MoiPage>} />
             </Route>
 
             {/* Application mobile du patron (chargée dans l'app Android) */}

@@ -5,19 +5,20 @@ import { dateFr } from '@/lib/immo';
 import { REQ_STATUS, hours } from '@/lib/rh';
 import { pGet, type PortalRequests } from '@/lib/portail';
 import { StatusPill } from '@/components/rh/RhUi';
-import { PCard, PTitle } from './PortailLayout';
+import { PCard, PTitle, usePortal } from './PortailLayout';
 import { leaveTitle } from './PortailConges';
 
 // Hub « Demandes » de la barre du bas (téléphone)
 export default function PortailDemandes() {
   const [req, setReq] = useState<PortalRequests | null>(null);
+  const base = usePortal()?.base || '/portail';
   useEffect(() => { pGet<PortalRequests>('/requests').then(setReq).catch(() => {}); }, []);
 
   const links = [
-    { to: '/portail/justifier', icon: FileWarning, label: 'Justifier une absence ou un retard', tone: 'bg-red-50 text-red-700' },
-    { to: '/portail/heures-sup', icon: Timer, label: 'Déclarer des heures supplémentaires', tone: 'bg-blue-50 text-blue-700' },
-    { to: '/portail/avance', icon: Coins, label: 'Demander une avance sur salaire', tone: 'bg-amber-50 text-amber-700' },
-    { to: '/portail/documents', icon: FolderOpen, label: 'Mon contrat et mes documents', tone: 'bg-violet-50 text-violet-700' },
+    { to: `${base}/justifier`, icon: FileWarning, label: 'Justifier une absence ou un retard', tone: 'bg-red-50 text-red-700' },
+    { to: `${base}/heures-sup`, icon: Timer, label: 'Déclarer des heures supplémentaires', tone: 'bg-blue-50 text-blue-700' },
+    { to: `${base}/avance`, icon: Coins, label: 'Demander une avance sur salaire', tone: 'bg-amber-50 text-amber-700' },
+    { to: `${base}/documents`, icon: FolderOpen, label: 'Mon contrat et mes documents', tone: 'bg-violet-50 text-violet-700' },
   ];
   const all = req ? [
     ...req.leaves.map((l) => ({ id: l.id, at: l.created_at, title: leaveTitle(l), sub: l.start_date === l.end_date ? dateFr(l.start_date) : `${dateFr(l.start_date)} → ${dateFr(l.end_date)}`, status: l.status, note: l.decision_note })),
