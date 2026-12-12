@@ -15,7 +15,7 @@ export const usePatron = () => useOutletContext<PatronCtx>();
 
 const TABS = [
   { to: '/patron', label: 'Accueil', icon: Home, end: true },
-  { to: '/patron/rh', label: 'RH', icon: Users },
+  { to: '/patron/rh', label: 'RH', icon: Users, also: ['/patron/equipe', '/patron/depenses', '/patron/livraison'] },
   { to: '/patron/immobilier', label: 'Immobilier', icon: Building2 },
   { to: '/patron/valider', label: 'Valider', icon: CheckSquare, badge: true },
   { to: '/patron/plus', label: 'Plus', icon: MoreHorizontal },
@@ -130,7 +130,7 @@ export default function PatronLayout() {
                 end={t.end}
                 className={({ isActive }) => cn(
                   'relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium no-underline',
-                  isActive ? 'text-[#0B57D0]' : 'text-[#5B6472]',
+                  isActive || ('also' in t && t.also?.some((p) => pathname.startsWith(p))) ? 'text-[#0B57D0]' : 'text-[#5B6472]',
                 )}
               >
                 <t.icon className="h-5 w-5" />

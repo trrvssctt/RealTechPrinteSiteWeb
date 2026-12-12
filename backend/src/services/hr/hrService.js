@@ -655,7 +655,7 @@ async function createAdvance(employeeId, input, actor) {
   if (actor?.self) {
     const max = Math.floor((Number(contract.base_salary) * s.advance_max_pct) / 100);
     if (monthly > max) throw bad(`La retenue mensuelle dépasse le plafond de ${money(max)} (${s.advance_max_pct} % du salaire)`);
-    const { rows: open } = await q("SELECT 1 FROM app.hr_advances WHERE employee_id = $1 AND status IN ('EN_ATTENTE','EN_COURS')", [employeeId]);
+    const { rows: open } = await q("SELECT 1 FROM app.hr_advances WHERE employee_id = $1 AND status IN ('EN_ATTENTE','EN_COURS') AND kind <> 'RETENUE'", [employeeId]);
     if (open[0]) throw new HttpError(409, 'Une avance est déjà en cours de remboursement ou en attente');
   }
   const direct = !actor?.self && input.approve !== false;

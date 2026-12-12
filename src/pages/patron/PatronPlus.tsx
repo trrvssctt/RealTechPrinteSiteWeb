@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, Bell, FileText, BellRing, Building2, ChevronRight, Coins, ExternalLink, LogOut, Monitor, Package, ShoppingCart, Smartphone, Wallet } from 'lucide-react';
+import { Activity, Bell, FileText, BellRing, Building2, ChevronRight, Coins, ExternalLink, LogOut, Monitor, Package, Receipt, ShoppingCart, Smartphone, Wallet } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
@@ -20,7 +20,8 @@ const GROUPS: { label: string; types: string[] }[] = [
   { label: 'Factures générées ou annulées', types: ['invoice.issued', 'invoice.cancelled'] },
   { label: 'Produits créés ou supprimés', types: ['product.created', 'product.deleted'] },
   { label: 'Mouvements de stock', types: ['stock.in', 'stock.out'] },
-  { label: 'Dépenses', types: ['depense.created'] },
+  { label: 'Dépenses', types: ['depense.created', 'expense.created'] },
+  { label: 'Demandes des employés (annulations, suppressions, inventaires)', types: ['staff.request'] },
   { label: 'Achats (bons à valider, réceptions, paiements fournisseurs)', types: ['achats.po_to_validate', 'achats.reception', 'achats.payment'] },
   { label: 'Alertes achats (retards de livraison, échéances, ruptures)', types: ['achats.delivery_late', 'achats.payment_due', 'achats.stock_out'] },
   { label: 'Loyers encaissés ou annulés', types: ['immo.payment', 'immo.payment_cancelled'] },
@@ -108,7 +109,7 @@ export default function PatronPlus() {
           {!!achats?.orders.to_validate && <span className="rounded-full bg-[#FEF0C7] px-2 py-0.5 text-xs font-semibold text-[#B54708]">{achats.orders.to_validate} à valider</span>}
           <ChevronRight className="h-4 w-4 text-[#98A2B3]" />
         </Link>
-        {([['/patron/factures', FileText, 'Factures et proformas'], ['/patron/ventes', ShoppingCart, 'Ventes et recouvrement'], ['/patron/activite', Activity, 'Toute l\'activité'], ['/patron/rh/paie', Wallet, 'Paie des employés'], ['/patron/rh/avances', Coins, 'Avances et primes']] as const).map(([to, Icon, label]) => (
+        {([['/patron/factures', FileText, 'Factures et proformas'], ['/patron/ventes', ShoppingCart, 'Ventes et recouvrement'], ['/patron/activite', Activity, 'Toute l\'activité'], ['/patron/rh/paie', Wallet, 'Paie des employés'], ['/patron/rh/avances', Coins, 'Avances et primes'], ['/patron/depenses', Receipt, 'Dépenses des employés'], ['/patron/equipe/journal', Activity, 'Journal de l\'équipe']] as const).map(([to, Icon, label]) => (
           <Link key={to} to={to} className="flex items-center gap-3 border-b border-[#F2F4F7] px-4 py-3 text-sm font-semibold text-[#101828] no-underline last:border-0">
             <Icon className="h-4 w-4 text-[#0B57D0]" /><span className="flex-1">{label}</span><ChevronRight className="h-4 w-4 text-[#98A2B3]" />
           </Link>

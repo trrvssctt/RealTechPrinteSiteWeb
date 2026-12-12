@@ -13,6 +13,7 @@ const calc = require('../services/hr/hrCalc');
 const { renderPayslipPdf, renderContractPdf } = require('../services/hr/hrPdf');
 const workRouter = require('./portailWork');
 const stockRouter = require('./portailStock');
+const depensesRouter = require('./portailDepenses');
 
 const router = express.Router();
 
@@ -122,7 +123,7 @@ router.get('/me', wrap(async (req, res) => {
   const today = hr.todayDakar();
   const att = d.attendance.find((a) => String(a.day) === today) || null;
   const pending = [...d.leaves, ...d.overtime, ...d.advances].filter((x) => x.status === 'EN_ATTENTE').length;
-  const activeAdvance = d.advances.find((a) => a.status === 'EN_COURS') || null;
+  const activeAdvance = d.advances.find((a) => a.status === 'EN_COURS' && a.kind !== 'RETENUE') || null;
   const { can_work } = await workAccess(req);
   res.json({
     data: {
@@ -168,7 +169,7 @@ async function workAccess(req) {
 // Ventes, clients, factures… : réservé aux comptes « travail »
 router.use('/work', (req, res, next) => {
   workAccess(req).then(({ can_work }) => (can_work ? next() : res.status(403).json({ error: 'Réservé au personnel de RealTech Print' })), next);
-}, workRouter, stockRouter);
+}, workRouter, stockRouter, depensesRouter);
 
 const LEAVE_LABEL = { ANNUEL: 'Congé annuel', MALADIE: 'Congé maladie', MATERNITE: 'Congé maternité', PERMISSION: 'Permission', SANS_SOLDE: 'Congé sans solde', JUSTIFICATION: 'Justification' };
 const STAFF_LABEL = { order_cancel: 'Annulation de vente', product_delete: 'Suppression de produit', inventory: "Correction d'inventaire" };
@@ -231,9 +232,9 @@ router.get('/notifications', wrap(async (req, res) => {
      UNION ALL SELECT 'overtime', id, NULL, day::text, NULL, NULL, status, decision_note, decided_at FROM app.hr_overtime
        WHERE employee_id = $1 AND decided_at > now() - interval '30 days' AND status IN ('VALIDEE','REFUSEE')
      UNION ALL SELECT 'advance', id, kind, NULL, NULL, amount, status, decision_note, decided_at FROM app.hr_advances
-       WHERE employee_id = $1 AND decided_at > now() - interval '30 days' AND status IN ('EN_COURS','REMBOURSEE','REFUSEE')
+       WHERE employee_id = $1 AND decided_at > now() - interval '30 days' AND status IN ('EN_COURS','REMBOURSEE','REFUSEE') AND kind <> 'RETENUE'
      UNION ALL SELECT 'depense', id, categorie, description, NULL, montant, statut, commentaire_admin, validated_at FROM app.depenses
-       WHERE created_by = $2 AND validated_at > now() - interval '30 days' AND statut IN ('valide','rejete')`,
+       WHERE created_by = $2 AND validated_at > now() - interval '30 days' AND statut IN ('valide','rejete') AND validated_by IS DISTINCT FROM created_by`,
     [req.employeeId, req.userId]);
   for (const r of hrRows) {
     const ok = !['REFUSEE', 'rejete'].includes(r.status);
@@ -252,7 +253,17 @@ router.get('/notifications', wrap(async (req, res) => {
       id: `${r.kind}:${r.id}`, kind: r.kind, tone: ok ? 'green' : 'red', at: r.decided_at,
       title: head[ok ? 0 : 1],
       body: ok ? `${what} : ${head[0].split(' ').pop()} par le patron.` : `${what}${note || ` : ${head[1].split(' ').pop()} par le patron.`}`,
-      link: r.kind === 'depense' ? null : '/equipe/moi/demandes',
+      link: r.kind === 'depense' ? '/equipe/moi/depenses' : '/equipe/moi/demandes',
+    });
+  }
+  // Remises d'espèces confirmées par le patron (phase 4 : app.cash_handovers)
+  const { rows: cash } = await q(
+    `SELECT id, amount, created_at FROM app.cash_handovers WHERE user_id = $1 AND created_at > now() - interval '30 days'`, [req.userId])
+    .catch((e) => (e.code === '42P01' ? { rows: [] } : Promise.reject(e)));
+  for (const h of cash) {
+    out.push({
+      id: `cash:${h.id}`, kind: 'cash', tone: 'green', at: h.created_at, title: 'Remise d\'espèces confirmée',
+      body: `Le patron a compté et reçu ${Number(h.amount).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} F.`, link: null,
     });
   }
   if (await workRouter.hasRequests()) {
@@ -376,7 +387,7 @@ router.post('/upload', wrap(async (req, res) => {
   if (image.length > 7.5 * 1024 * 1024) return res.status(413).json({ error: 'Photo trop lourde (5 Mo au maximum)' });
   const cloudinary = require('../config/cloudinary');
   // Photos de produits (application des employés) rangées à part des pièces RH
-  const folder = req.body?.folder === 'produits' ? 'realtech/produits' : 'realtech/rh';
+  const folder = { produits: 'realtech/produits', recus: 'realtech/recus', livraisons: 'realtech/livraisons' }[req.body?.folder] || 'realtech/rh';
   const r = await cloudinary.uploader.upload(image, { folder, resource_type: 'image' });
   res.json({ url: r.secure_url });
 }));

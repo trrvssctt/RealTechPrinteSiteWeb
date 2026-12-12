@@ -34,6 +34,7 @@ const adminWhatsappRouter = require('./routes/adminWhatsapp');
 const adminImmoRouter = require('./routes/adminImmo');
 const adminMobileRouter = require('./routes/adminMobile');
 const adminDemandesRouter = require('./routes/adminDemandes');
+const adminEquipeRouter = require('./routes/adminEquipe');
 const adminRhRouter = require('./routes/adminRh');
 const adminAchatsRouter = require('./routes/adminAchats');
 const portailRouter = require('./routes/portail');
@@ -195,6 +196,7 @@ app.use('/api/admin/mobile', adminMobileRouter);
 app.use('/api/admin/rh', adminRhRouter);
 app.use('/api/admin/achats', adminAchatsRouter);
 app.use('/api/admin/demandes', adminDemandesRouter);
+app.use('/api/admin/equipe', adminEquipeRouter);
 app.use('/api/portail', portailRouter);
 
 // ─── Rapport journalier automatique à 22h00 ────────────────────────────────

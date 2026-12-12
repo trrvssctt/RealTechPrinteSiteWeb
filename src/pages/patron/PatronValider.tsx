@@ -275,11 +275,16 @@ export default function PatronValider() {
                   <p className="m-0">Retenue : <b>{fcfa(i.monthly)}</b> par mois dès {monthLabel(i.first_period || '')}, soit {Math.round((Number(i.monthly) / Number(i.base_salary)) * 100)} % du salaire de base ({fcfa(i.base_salary)}).</p>
                 )}
                 {i.type === 'justification' && <p className="m-0">Validée, la retenue prévue pour ce jour est annulée.</p>}
-                {i.type === 'depense' && <p className="m-0">À traiter dans la page Dépenses de l'admin web.</p>}
+                
                 {i.doc_url && <a href={i.doc_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 font-semibold text-[#0B57D0]"><Paperclip className="h-4 w-4" />Ouvrir le justificatif</a>}
               </div>
             )}
 
+            {i.type === 'depense' && (
+              <Link to={`/patron/depenses/${i.id}`} className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0B57D0] text-sm font-semibold text-white no-underline">
+                Vérifier le reçu et décider<ChevronRight className="h-4 w-4" />
+              </Link>
+            )}
             {i.type !== 'depense' && (
               <div className="grid grid-cols-2 gap-2">
                 <button onClick={() => setReject(i)} className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#FDA29B] bg-white text-sm font-semibold text-[#B42318]">

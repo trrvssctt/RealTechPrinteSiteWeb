@@ -33,6 +33,7 @@ export default function EquipeMoi() {
   const items: { to: string; icon: ComponentType<{ className?: string }>; label: string; sub?: string | null }[] = [
     { to: 'conges', icon: CalendarDays, label: 'Mes congés', sub: `${me.balance.remaining} jour${Number(me.balance.remaining) > 1 ? 's' : ''} restant${Number(me.balance.remaining) > 1 ? 's' : ''}` },
     { to: 'demandes', icon: Send, label: 'Mes demandes', sub: pending ? `${pending} en attente` : null },
+    { to: 'depenses', icon: Receipt, label: 'Mes dépenses' },
     { to: 'heures-sup', icon: Clock, label: 'Heures sup' },
     { to: 'avance', icon: Banknote, label: 'Avance sur salaire', sub: me.advance ? `En cours · ${Number(me.advance.monthly).toLocaleString('fr-FR')} F par mois` : null },
     { to: 'justifier', icon: AlertTriangle, label: 'Justifier une absence' },
@@ -101,7 +102,7 @@ export function MoiPage({ title, children }: { title: string; children: ReactNod
 
 // ─── E4 · Notifications ─────────────────────────────────────────────────────
 const NOTIF_LOOK: Record<EquipeNotif['kind'], ComponentType<{ className?: string }>> = {
-  leave: CalendarDays, overtime: Clock, advance: Banknote, depense: Receipt, order: Truck, stock: Box, staff: ShoppingCart,
+  leave: CalendarDays, overtime: Clock, advance: Banknote, depense: Receipt, order: Truck, stock: Box, staff: ShoppingCart, cash: Banknote,
 };
 const NOTIF_TONE = { green: 'bg-[#DCFCE7] text-[#15803D]', red: 'bg-[#FEE4E2] text-[#B42318]', blue: 'bg-[#EAF1FE] text-[#0B57D0]', orange: 'bg-[#FEF0C7] text-[#B54708]' };
 

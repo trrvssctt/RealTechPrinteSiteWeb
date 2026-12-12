@@ -99,6 +99,8 @@ import EquipeStock from "./pages/equipe/stock/EquipeStock";
 import EquipeProduit from "./pages/equipe/stock/EquipeProduit";
 import EquipeNouveauProduit from "./pages/equipe/stock/EquipeNouveauProduit";
 import EquipeInventaire from "./pages/equipe/stock/EquipeInventaire";
+import EquipeDepenses from "./pages/equipe/depenses/EquipeDepenses";
+import EquipeNouvelleDepense from "./pages/equipe/depenses/EquipeNouvelleDepense";
 import PatronLayout from "./pages/patron/PatronLayout";
 import PatronAccueil from "./pages/patron/PatronAccueil";
 import PatronVentes from "./pages/patron/PatronVentes";
@@ -112,6 +114,11 @@ import PatronEmploye from "./pages/patron/PatronEmploye";
 import PatronPaie from "./pages/patron/PatronPaie";
 import PatronAvances from "./pages/patron/PatronAvances";
 import PatronValider from "./pages/patron/PatronValider";
+import PatronEquipe, { PatronEmployeActivite } from "./pages/patron/supervision/PatronEquipe";
+import PatronJournal, { PatronSurveiller } from "./pages/patron/supervision/PatronJournal";
+import PatronDepenses, { PatronDepensesParEmploye } from "./pages/patron/supervision/PatronDepenses";
+import PatronDepense from "./pages/patron/supervision/PatronDepense";
+import PatronCaisse, { PatronLivraison } from "./pages/patron/supervision/PatronCaisse";
 import PatronCharges, { PatronChargeDetail, PatronChargeNew } from "./pages/patron/PatronCharges";
 import PatronFactures, { PatronProforma } from "./pages/patron/PatronFactures";
 import PatronAchats, { PatronFournisseur } from "./pages/patron/PatronAchats";
@@ -355,6 +362,8 @@ const App = () => (
               <Route path="stock/produit/:id" element={<EquipeProduit />} />
               <Route path="stock/inventaire/:id" element={<EquipeInventaire />} />
               <Route path="moi" element={<EquipeMoi />} />
+              <Route path="moi/depenses" element={<EquipeDepenses />} />
+              <Route path="depenses/nouvelle" element={<EquipeNouvelleDepense />} />
               <Route path="moi/conges" element={<MoiPage title="Mes congés"><PortailConges /></MoiPage>} />
               <Route path="moi/demandes" element={<MoiPage title="Mes demandes"><PortailDemandes /></MoiPage>} />
               <Route path="moi/heures-sup" element={<MoiPage title="Heures sup"><PortailHeuresSup /></MoiPage>} />
@@ -384,6 +393,15 @@ const App = () => (
               <Route path="rh/paie" element={<PatronPaie />} />
               <Route path="rh/avances" element={<PatronAvances />} />
               <Route path="valider" element={<PatronValider />} />
+              <Route path="equipe" element={<PatronEquipe />} />
+              <Route path="equipe/journal" element={<PatronJournal />} />
+              <Route path="equipe/surveiller" element={<PatronSurveiller />} />
+              <Route path="equipe/:uid" element={<PatronEmployeActivite />} />
+              <Route path="equipe/:uid/caisse" element={<PatronCaisse />} />
+              <Route path="depenses" element={<PatronDepenses />} />
+              <Route path="depenses/par-employe" element={<PatronDepensesParEmploye />} />
+              <Route path="depenses/:id" element={<PatronDepense />} />
+              <Route path="livraison/:id" element={<PatronLivraison />} />
               <Route path="achats" element={<PatronAchats />} />
               <Route path="achats/bon/nouveau" element={<PatronBonNew />} />
               <Route path="achats/bon/:id" element={<PatronBon />} />

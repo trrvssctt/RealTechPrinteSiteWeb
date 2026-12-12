@@ -14,6 +14,8 @@ const n8n = require('../services/n8nWebhookService');
 const CATEGORIES = [
   'Fournitures de bureau',
   'Transport / Livraison',
+  'Carburant',
+  'Électricité',
   'Alimentation / Repas',
   'Communication',
   'Entretien / Nettoyage',

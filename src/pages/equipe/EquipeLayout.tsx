@@ -79,7 +79,7 @@ export default function EquipeLayout() {
   const root = ['/equipe', '/equipe/ventes', '/equipe/stock', '/equipe/moi'].includes(path);
   const header = path === '/equipe' || path === '/equipe/moi';
   // Parcours de vente (nouvelle vente, commande, facture…) : plein écran, sans barre d'onglets
-  const flow = path.startsWith('/equipe/ventes/') || path.startsWith('/equipe/stock/');
+  const flow = path.startsWith('/equipe/ventes/') || path.startsWith('/equipe/stock/') || path.startsWith('/equipe/depenses/');
   const showFab = me.can_work && root && path !== '/equipe/moi';
 
   return (
@@ -129,13 +129,12 @@ export default function EquipeLayout() {
 }
 
 // ─── E3 · Bouton « + » ──────────────────────────────────────────────────────
-// L'écran de dépense arrive avec la phase 4.
 export const PLUS_ACTIONS: { label: string; hint: string; icon: typeof Plus; tone: string; to: string | null }[] = [
   { label: 'Nouvelle vente', hint: 'Client, articles, paiement', icon: ShoppingCart, tone: 'text-[#0B57D0]', to: '/equipe/ventes/nouvelle' },
   { label: 'Encaisser', hint: 'Une vente déjà enregistrée', icon: Banknote, tone: 'text-[#15803D]', to: '/equipe/ventes?tab=collect' },
   { label: 'Nouveau produit', hint: 'Photo, nom, prix', icon: Camera, tone: 'text-[#6D28D9]', to: '/equipe/stock/nouveau' },
   { label: 'Inventaire', hint: 'Compter le stock', icon: ClipboardList, tone: 'text-[#0F766E]', to: '/equipe/stock?vue=inventaires' },
-  { label: 'Nouvelle dépense', hint: 'Envoyée au patron', icon: Receipt, tone: 'text-[#C2410C]', to: null },
+  { label: 'Nouvelle dépense', hint: 'Envoyée au patron', icon: Receipt, tone: 'text-[#C2410C]', to: '/equipe/depenses/nouvelle' },
 ];
 export const soon = () => toast.info('Bientôt dans l\'application. En attendant, faites-le depuis l\'administration web.');
 

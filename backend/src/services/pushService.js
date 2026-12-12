@@ -18,6 +18,8 @@ const DEFAULT_PUSH_TYPES = [
   'invoice.issued', 'invoice.cancelled',
   'product.created', 'product.deleted',
   'depense.created',
+  // Application des employés : dépense à vérifier, demandes (annulation, suppression, inventaire)
+  'expense.created', 'staff.request',
   // Achats : bon à valider, réception, paiement fournisseur, alertes du matin
   'achats.po_to_validate', 'achats.reception', 'achats.payment',
   'achats.delivery_late', 'achats.payment_due', 'achats.stock_out',

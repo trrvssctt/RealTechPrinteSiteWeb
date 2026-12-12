@@ -300,7 +300,7 @@ function computePayslip(p) {
     if (left <= 0) continue;
     const r = Math.min(left, Number(a.monthly));
     const nth = Math.round(Number(a.repaid) / Number(a.monthly)) + 1;
-    add({ code: 'AVANCE', label: `${a.kind === 'PRET' ? 'Prêt' : 'Avance'} (${nth}/${a.months})`, retenue: r, ref: a.id });
+    add({ code: 'AVANCE', label: a.kind === 'RETENUE' ? `Retenue : ${a.reason}`.slice(0, 80) : `${a.kind === 'PRET' ? 'Prêt' : 'Avance'} (${nth}/${a.months})`, retenue: r, ref: a.id });
   }
 
   const gains = lines.reduce((t, l) => t + Math.max(0, l.gain), 0) - lines.reduce((t, l) => t + Math.max(0, -l.gain), 0);

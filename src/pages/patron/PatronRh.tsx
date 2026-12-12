@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ChevronRight, Clock, Coins, Loader2, Search, Wallet } from 'lucide-react';
+import { ChevronRight, Clock, Coins, Loader2, Search, Users, Wallet } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { dateFr, errMsg } from '@/lib/immo';
 import { hhmm, rhGet, type Employee, type TodayStatus } from '@/lib/rh';
@@ -42,6 +42,12 @@ export default function PatronRh() {
     <div className="flex flex-col gap-3">
       <PageTitle title="Employés" subtitle={list ? `${list.length} employé(s) · deux sociétés` : undefined} />
 
+      <Link to="/patron/equipe" className="flex items-center gap-3 rounded-xl bg-[#0B57D0] px-4 py-3.5 text-white no-underline">
+        <Users className="h-5 w-5 shrink-0" />
+        <span className="flex-1"><span className="block font-semibold">Mon équipe aujourd'hui</span><span className="text-xs opacity-90">Ventes, encaissements, dépenses, caisse, journal</span></span>
+        <ChevronRight className="h-4 w-4" />
+      </Link>
+
       <Link to="/patron/rh/pointage" className="no-underline">
         <Card>
           <div className="flex items-center justify-between">
@@ -72,7 +78,7 @@ export default function PatronRh() {
         <Search className="h-4 w-4 text-[#5B6472]" />
         <input className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none" placeholder="Rechercher un employé" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4">
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
         {([['', `Tous · ${list?.length || 0}`], ['PRESENT', `Présents · ${present}`], ['RETARD', `En retard · ${count('RETARD')}`], ['NON_POINTE', `Non pointés · ${count('NON_POINTE')}`], ['CONGE', `Congé · ${count('CONGE')}`]] as [string, string][]).map(([k, l]) => (
           <button key={k || 'all'} onClick={() => setFilter(k as TodayStatus | '')}
             className={cn('shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold', filter === k ? 'border-[#0B57D0] bg-[#0B57D0] text-white' : 'border-[#E4E7EC] bg-white text-[#344054]')}>{l}</button>

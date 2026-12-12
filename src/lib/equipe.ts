@@ -17,7 +17,7 @@ export interface EquipeHome {
 }
 
 export interface EquipeNotif {
-  id: string; kind: 'leave' | 'overtime' | 'advance' | 'depense' | 'order' | 'stock' | 'staff';
+  id: string; kind: 'leave' | 'overtime' | 'advance' | 'depense' | 'order' | 'stock' | 'staff' | 'cash';
   tone: 'green' | 'red' | 'blue' | 'orange'; title: string; body: string; at: string; link: string | null;
 }
 
@@ -227,3 +227,40 @@ export async function uploadProductPhoto(file: File): Promise<string> {
   return (await pSend<{ url: string }>('POST', '/upload', { image: dataUrl, folder: 'produits' })).url;
 }
 export const wPatch = <T>(path: string, body?: unknown) => pSend<T>('PATCH', `/work${path}`, body);
+
+// ─── Dépenses (phase 4 : E24, E25) ──────────────────────────────────────────
+export type ExpenseTile = 'transport' | 'carburant' | 'fournitures' | 'repas' | 'electricite' | 'autre';
+export interface MyExpense {
+  id: string; description: string; amount: number; categorie: string; statut: 'en_attente' | 'valide' | 'rejete' | 'annule';
+  commentaire_admin: string | null; reject_code: string | null; created_at: string; validated_at: string | null;
+  receipt_url: string | null; no_receipt_reason: string | null; paid_with: 'caisse' | 'perso'; reimbursed_at: string | null; order_id: string | null; retenue: boolean;
+}
+export const EXPENSE_TILES: { id: ExpenseTile; label: string; categorie: string }[] = [
+  { id: 'transport', label: 'Transport', categorie: 'Transport / Livraison' },
+  { id: 'carburant', label: 'Carburant', categorie: 'Carburant' },
+  { id: 'fournitures', label: 'Fournitures', categorie: 'Fournitures de bureau' },
+  { id: 'repas', label: 'Repas', categorie: 'Alimentation / Repas' },
+  { id: 'electricite', label: 'Électricité', categorie: 'Électricité' },
+  { id: 'autre', label: 'Autre', categorie: 'Autre' },
+];
+export const tileOfCategorie = (c: string | null | undefined): ExpenseTile => EXPENSE_TILES.find((t) => t.categorie === c)?.id || 'autre';
+
+/** Photo de reçu : réduite (1600 px max, sans recadrage), puis envoyée. */
+export async function uploadReceiptPhoto(file: File): Promise<string> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k);
+      c.height = Math.round(img.height * k);
+      c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => reject(new Error('Image illisible : envoyez une photo JPG ou PNG'));
+    img.src = url;
+  });
+  return (await pSend<{ url: string }>('POST', '/upload', { image: dataUrl, folder: 'recus' })).url;
+}

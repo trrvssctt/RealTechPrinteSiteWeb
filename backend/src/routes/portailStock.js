@@ -212,7 +212,7 @@ router.post('/products', wrap(async (req, res) => {
   setImmediate(() => n8n.notifyProductCreated(product, who).catch(() => {}));
   emitActivity({
     type: 'product.created', title: `Nouveau produit : ${product.name}`, body: `${price.toLocaleString('fr-FR')} F · stock ${stock}`,
-    amount: price, entityType: 'product', entityId: product.id, actor: who,
+    amount: price, entityType: 'product', entityId: product.id, actor: who, metadata: { user_id: req.userId, photos: images.length },
   });
   res.status(201).json({ data: { id: product.id, name: product.name, sku: product.sku, price, stock, image_url: product.image_url || images[0] || null } });
 }));
