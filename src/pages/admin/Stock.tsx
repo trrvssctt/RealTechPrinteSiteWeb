@@ -43,6 +43,7 @@ const SUBTYPE_LABELS: Record<string, string> = {
 const REASON_LABELS: Record<string, string> = {
   casse: 'casse', perte: 'perte', vol: 'vol', erreur_comptage: 'erreur de comptage',
   echantillon: 'échantillon offert', usage_interne: 'usage interne', trouve: 'article retrouvé',
+  oubli_vente: 'oubli de vente', autre: 'autre', stock_depart: 'stock de départ',
 };
 
 const Stock = () => {

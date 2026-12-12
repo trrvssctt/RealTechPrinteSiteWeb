@@ -393,7 +393,11 @@ router.get('/stock/opening', wrap(async (req, res) => {
 router.post('/stock/opening', adminOnly, wrap(async (req, res) => {
   res.status(201).json(await S.opening(req.body?.items, req.user));
 }));
-router.get('/stock/reasons', (req, res) => res.json({ data: S.INVENTORY_REASONS }));
+// « Stock de départ » est posé à la création d'un produit, jamais choisi à la main
+router.get('/stock/reasons', (req, res) => {
+  const { stock_depart: _skip, ...reasons } = S.INVENTORY_REASONS;
+  res.json({ data: reasons });
+});
 router.post('/stock/adjust', adminOnly, wrap(async (req, res) => {
   res.status(201).json({ data: await S.adjust(req.body, req.user) });
 }));

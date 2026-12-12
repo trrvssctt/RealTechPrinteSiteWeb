@@ -89,12 +89,16 @@ import PortailDemandes from "./pages/portail/PortailDemandes";
 import EquipeLayout from "./pages/equipe/EquipeLayout";
 import EquipeLogin, { EquipeCode } from "./pages/equipe/EquipeLogin";
 import EquipeAccueil from "./pages/equipe/EquipeAccueil";
-import EquipeMoi, { EquipeBientot, EquipeNotifications, MoiPage } from "./pages/equipe/EquipeMoi";
+import EquipeMoi, { EquipeNotifications, MoiPage } from "./pages/equipe/EquipeMoi";
 import EquipeVentes from "./pages/equipe/ventes/EquipeVentes";
 import EquipeNouvelleVente from "./pages/equipe/ventes/EquipeNouvelleVente";
 import EquipeCommande, { EquipeAnnuler, EquipeLivrer } from "./pages/equipe/ventes/EquipeCommande";
 import EquipeFacture from "./pages/equipe/ventes/EquipeFacture";
 import EquipeClient from "./pages/equipe/ventes/EquipeClient";
+import EquipeStock from "./pages/equipe/stock/EquipeStock";
+import EquipeProduit from "./pages/equipe/stock/EquipeProduit";
+import EquipeNouveauProduit from "./pages/equipe/stock/EquipeNouveauProduit";
+import EquipeInventaire from "./pages/equipe/stock/EquipeInventaire";
 import PatronLayout from "./pages/patron/PatronLayout";
 import PatronAccueil from "./pages/patron/PatronAccueil";
 import PatronVentes from "./pages/patron/PatronVentes";
@@ -346,7 +350,10 @@ const App = () => (
               <Route path="ventes/commande/:id/annuler" element={<EquipeAnnuler />} />
               <Route path="ventes/facture/:id" element={<EquipeFacture />} />
               <Route path="ventes/client/:id" element={<EquipeClient />} />
-              <Route path="stock" element={<EquipeBientot title="Stock" what="Le catalogue, la création de produits et les inventaires" />} />
+              <Route path="stock" element={<EquipeStock />} />
+              <Route path="stock/nouveau" element={<EquipeNouveauProduit />} />
+              <Route path="stock/produit/:id" element={<EquipeProduit />} />
+              <Route path="stock/inventaire/:id" element={<EquipeInventaire />} />
               <Route path="moi" element={<EquipeMoi />} />
               <Route path="moi/conges" element={<MoiPage title="Mes congés"><PortailConges /></MoiPage>} />
               <Route path="moi/demandes" element={<MoiPage title="Mes demandes"><PortailDemandes /></MoiPage>} />

@@ -164,3 +164,66 @@ export const fmtPhone = (p: string | null | undefined) => {
   return d.length === 9 ? `${d.slice(0, 2)} ${d.slice(2, 5)} ${d.slice(5, 7)} ${d.slice(7)}` : p;
 };
 export const telLink = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
+
+// ─── Stock (phase 3) ────────────────────────────────────────────────────────
+export interface ProductCard {
+  id: string; name: string; sku: string | null; price: number; stock: number; threshold: number; image_url: string | null;
+  is_active: boolean; category_name: string | null; delete_requested: boolean;
+}
+export interface ProductDetail extends ProductCard {
+  short_description: string | null; description: string | null; tva_rate: number | null; featured: boolean; images: string[];
+  movements: { id: string; at: string; label: string; delta: number; by: string | null; reason: string | null }[];
+  delete_request: { id: string; status: string; reason_code: string; reason: string | null; decision_note: string | null; created_at: string; by_name: string | null } | null;
+}
+export interface Category { id: number; name: string; products: number }
+export type LineStatus = 'A_COMPTER' | 'CONFORME' | 'APPLIQUE' | 'EN_ATTENTE' | 'REFUSE';
+export interface InventorySummary {
+  id: string; label: string; status: 'EN_COURS' | 'TERMINE' | 'ANNULE'; started_at: string; finished_at: string | null; started_by_name: string | null;
+  total: number; counted: number; ok: number; gaps: number; waiting: number; refused: number;
+}
+export interface InventoryLine {
+  id: string; product_id: string; name: string; sku: string | null; image_url: string | null; price: number; stock: number;
+  expected: number | null; counted: number | null; reason: string | null; status: LineStatus;
+}
+export interface Inventory extends InventorySummary { lines: InventoryLine[]; mine: boolean }
+
+export type StockTone = 'green' | 'orange' | 'red';
+export function stockState(p: { stock: number; threshold: number }): { label: string; tone: StockTone } {
+  if (p.stock <= 0) return { label: 'Rupture', tone: 'red' };
+  if (p.stock <= p.threshold) return { label: 'Stock bas', tone: 'orange' };
+  return { label: 'En stock', tone: 'green' };
+}
+/** Écart important : validé par le patron (mêmes règles que le serveur). */
+export const BIG_GAP = { units: 5, value: 100000 };
+export const isBigGap = (diff: number, price: number) => Math.abs(diff) > BIG_GAP.units || Math.abs(diff) * price > BIG_GAP.value;
+export const COUNT_REASONS = [
+  { id: 'erreur_comptage', label: 'Erreur de saisie' },
+  { id: 'casse', label: 'Casse' },
+  { id: 'perte', label: 'Perte' },
+  { id: 'vol', label: 'Vol' },
+  { id: 'oubli_vente', label: 'Oubli de vente' },
+  { id: 'trouve', label: 'Article retrouvé' },
+  { id: 'autre', label: 'Autre' },
+] as const;
+
+/** Photo de produit : recadrée en carré (centre), réduite, puis envoyée. */
+export async function uploadProductPhoto(file: File): Promise<string> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const side = Math.min(img.width, img.height);
+      const out = Math.min(1200, side);
+      const c = document.createElement('canvas');
+      c.width = out;
+      c.height = out;
+      c.getContext('2d')!.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, out, out);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => reject(new Error('Image illisible : envoyez une photo JPG ou PNG'));
+    img.src = url;
+  });
+  return (await pSend<{ url: string }>('POST', '/upload', { image: dataUrl, folder: 'produits' })).url;
+}
+export const wPatch = <T>(path: string, body?: unknown) => pSend<T>('PATCH', `/work${path}`, body);

@@ -14,6 +14,9 @@ const INVENTORY_REASONS = {
   echantillon: 'Échantillon offert',
   usage_interne: 'Usage interne',
   trouve: 'Article retrouvé',
+  oubli_vente: 'Oubli de vente',
+  autre: 'Autre',
+  stock_depart: 'Stock de départ',
 };
 
 async function insertMovement(tx, m) {
@@ -113,6 +116,31 @@ async function adjust(body, user) {
   });
 }
 
+// ── Écart d'inventaire compté par un employé (dans la transaction de l'appelant) ──
+// delta > 0 : entrée ; delta < 0 : sortie (consomme les lots). Un lot n'est créé
+// que si le produit est déjà suivi par lots : sinon l'inventaire d'ouverture du
+// patron reste possible (il fixe le coût d'achat).
+async function applyCount(tx, { productId, delta, reason, userId, reference, metadata }) {
+  const qty = Math.abs(Math.trunc(Number(delta) || 0));
+  if (!qty) return null;
+  const { rows } = await tx.query('SELECT id, name, purchase_price FROM app.products WHERE id = $1 FOR UPDATE', [productId]);
+  const p = rows[0];
+  if (!p) throw new HttpError(404, 'Produit introuvable');
+  const dir = delta > 0 ? 'in' : 'out';
+  await changeStock(tx, p.id, dir === 'in' ? qty : -qty, p.name);
+  let lot = null;
+  if (dir === 'in' && await lots.lotsEnabled(tx)) {
+    const tracked = await tx.query('SELECT 1 FROM app.stock_lots WHERE product_id = $1 LIMIT 1', [p.id]);
+    if (tracked.rows[0]) lot = await lots.createLot(tx, { productId: p.id, source: 'INVENTAIRE', quantity: qty, unitCost: Number(p.purchase_price) || 0 });
+  }
+  const mv = await insertMovement(tx, {
+    product_id: p.id, type: dir, subtype: 'inventaire', quantity: qty, unit_cost: Number(p.purchase_price) || null,
+    reference: str(reference, 120), reason: INVENTORY_REASONS[reason] ? reason : 'autre', user_id: userId, lot_id: lot?.id, metadata: metadata || {},
+  });
+  if (dir === 'out') await lots.consume(tx, { productId: p.id, qty, movementId: mv.id });
+  return mv;
+}
+
 // ── Retour client (lié à la commande d'origine) ─────────────────────────────
 async function customerReturn(body, user) {
   const qty = Math.floor(Number(body?.quantity));
@@ -210,4 +238,4 @@ async function cancelMovement(id, reason, user) {
   });
 }
 
-module.exports = { INVENTORY_REASONS, openingList, opening, adjust, customerReturn, cancelMovement };
+module.exports = { INVENTORY_REASONS, openingList, opening, adjust, applyCount, insertMovement, customerReturn, cancelMovement };

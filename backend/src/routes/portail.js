@@ -12,6 +12,7 @@ const hr = require('../services/hr/hrService');
 const calc = require('../services/hr/hrCalc');
 const { renderPayslipPdf, renderContractPdf } = require('../services/hr/hrPdf');
 const workRouter = require('./portailWork');
+const stockRouter = require('./portailStock');
 
 const router = express.Router();
 
@@ -167,7 +168,7 @@ async function workAccess(req) {
 // Ventes, clients, factures… : réservé aux comptes « travail »
 router.use('/work', (req, res, next) => {
   workAccess(req).then(({ can_work }) => (can_work ? next() : res.status(403).json({ error: 'Réservé au personnel de RealTech Print' })), next);
-}, workRouter);
+}, workRouter, stockRouter);
 
 const LEAVE_LABEL = { ANNUEL: 'Congé annuel', MALADIE: 'Congé maladie', MATERNITE: 'Congé maternité', PERMISSION: 'Permission', SANS_SOLDE: 'Congé sans solde', JUSTIFICATION: 'Justification' };
 const STAFF_LABEL = { order_cancel: 'Annulation de vente', product_delete: 'Suppression de produit', inventory: "Correction d'inventaire" };
@@ -261,11 +262,17 @@ router.get('/notifications', wrap(async (req, res) => {
     for (const r of st) {
       const ok = r.status === 'VALIDEE';
       const head = { order_cancel: ['Annulation acceptée', 'Annulation refusée'], product_delete: ['Suppression acceptée', 'Suppression refusée'], inventory: ['Inventaire validé', 'Inventaire refusé'] }[r.kind] || ['Demande acceptée', 'Demande refusée'];
-      const what = r.kind === 'order_cancel' ? `Vente CMD-${r.entity_id.slice(0, 8).toUpperCase()}${r.payload?.client ? ` · ${r.payload.client}` : ''}` : (STAFF_LABEL[r.kind] || 'Demande');
+      const what = r.kind === 'order_cancel' ? `Vente CMD-${r.entity_id.slice(0, 8).toUpperCase()}${r.payload?.client ? ` · ${r.payload.client}` : ''}`
+        : r.kind === 'product_delete' ? `Suppression de ${r.payload?.name || 'produit'}`
+          : r.kind === 'inventory' ? `Inventaire « ${r.payload?.label || ''} »` : (STAFF_LABEL[r.kind] || 'Demande');
+      // Inventaire validé en partie : la note dit combien d'écarts ont été acceptés
+      const okText = r.kind === 'inventory' ? (r.decision_note ? `validé en partie (${r.decision_note}).` : 'stock corrigé par le patron.') : 'acceptée par le patron.';
       out.push({
         id: `staff:${r.id}`, kind: 'staff', tone: ok ? 'green' : 'red', at: r.decided_at, title: head[ok ? 0 : 1],
-        body: ok ? `${what} : acceptée par le patron.` : `${what}${r.decision_note ? ` : « ${r.decision_note} »` : ' : refusée par le patron.'}`,
-        link: r.kind === 'order_cancel' ? `/equipe/ventes/commande/${r.entity_id}` : '/equipe/moi/demandes',
+        body: ok ? `${what} : ${okText}` : `${what}${r.decision_note ? ` : « ${r.decision_note} »` : ' : refusée par le patron.'}`,
+        link: r.kind === 'order_cancel' ? `/equipe/ventes/commande/${r.entity_id}`
+          : r.kind === 'product_delete' && !ok ? `/equipe/stock/produit/${r.entity_id}`
+            : r.kind === 'inventory' ? `/equipe/stock/inventaire/${r.entity_id}` : '/equipe/moi/demandes',
       });
     }
   }
@@ -282,7 +289,7 @@ router.get('/notifications', wrap(async (req, res) => {
     }));
     low.rows.forEach((p) => out.push({
       id: `stock:${p.id}:${p.stock}`, kind: 'stock', tone: 'orange', at: p.updated_at,
-      title: p.stock <= 0 ? 'Rupture de stock' : 'Stock bas', body: p.stock <= 0 ? `${p.name} : plus aucune unité.` : `${p.name} : plus que ${p.stock} unité${p.stock > 1 ? 's' : ''}.`, link: null,
+      title: p.stock <= 0 ? 'Rupture de stock' : 'Stock bas', body: p.stock <= 0 ? `${p.name} : plus aucune unité.` : `${p.name} : plus que ${p.stock} unité${p.stock > 1 ? 's' : ''}.`, link: `/equipe/stock/produit/${p.id}`,
     }));
   }
   out.sort((a, b) => new Date(b.at) - new Date(a.at));
@@ -368,7 +375,9 @@ router.post('/upload', wrap(async (req, res) => {
   if (typeof image !== 'string' || !/^data:image\/(png|jpe?g|webp);base64,/.test(image)) return res.status(400).json({ error: 'Photo PNG ou JPG attendue' });
   if (image.length > 7.5 * 1024 * 1024) return res.status(413).json({ error: 'Photo trop lourde (5 Mo au maximum)' });
   const cloudinary = require('../config/cloudinary');
-  const r = await cloudinary.uploader.upload(image, { folder: 'realtech/rh', resource_type: 'image' });
+  // Photos de produits (application des employés) rangées à part des pièces RH
+  const folder = req.body?.folder === 'produits' ? 'realtech/produits' : 'realtech/rh';
+  const r = await cloudinary.uploader.upload(image, { folder, resource_type: 'image' });
   res.json({ url: r.secure_url });
 }));
 
