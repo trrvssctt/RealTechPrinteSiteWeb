@@ -93,6 +93,24 @@ export function setupAutoUpdate() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
 }
 
+/**
+ * Clavier : quand il s'ouvre dans l'application, la page rétrécit ; on ramène
+ * alors le champ en cours de saisie au milieu de l'écran pour qu'il reste visible.
+ */
+let keyboardInstalled = false;
+export function setupKeyboardScroll() {
+  if (!isNativeApp() || keyboardInstalled) return;
+  keyboardInstalled = true;
+  let lastHeight = window.innerHeight;
+  window.addEventListener('resize', () => {
+    const shrunk = window.innerHeight < lastHeight;
+    lastHeight = window.innerHeight;
+    const el = document.activeElement as HTMLElement | null;
+    if (!shrunk || !el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+    setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60);
+  });
+}
+
 const blobToBase64 = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
     const r = new FileReader();

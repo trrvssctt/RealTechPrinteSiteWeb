@@ -98,6 +98,7 @@ import EquipeProduit from "./pages/equipe/stock/EquipeProduit";
 import EquipeNouveauProduit from "./pages/equipe/stock/EquipeNouveauProduit";
 import EquipeInventaire from "./pages/equipe/stock/EquipeInventaire";
 import EquipeDepenses from "./pages/equipe/depenses/EquipeDepenses";
+import EquipeRapports from "./pages/equipe/EquipeRapports";
 import EquipeNouvelleDepense from "./pages/equipe/depenses/EquipeNouvelleDepense";
 import PatronLayout from "./pages/patron/PatronLayout";
 import PatronAccueil from "./pages/patron/PatronAccueil";
@@ -364,6 +365,7 @@ const App = () => (
               <Route path="stock/inventaire/:id" element={<EquipeInventaire />} />
               <Route path="moi" element={<EquipeMoi />} />
               <Route path="moi/depenses" element={<EquipeDepenses />} />
+              <Route path="moi/rapports" element={<EquipeRapports />} />
               <Route path="depenses/nouvelle" element={<EquipeNouvelleDepense />} />
               <Route path="moi/conges" element={<MoiPage title="Mes congés"><PortailConges /></MoiPage>} />
               <Route path="moi/demandes" element={<MoiPage title="Mes demandes"><PortailDemandes /></MoiPage>} />

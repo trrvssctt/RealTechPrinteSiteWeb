@@ -2,7 +2,7 @@ import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, Banknote, Box, CalendarDays, CheckCircle2, ChevronRight, Clock, FileText, Loader2, LogOut, Receipt, Send, ShoppingCart, Truck, User, Wallet, X,
+  AlertTriangle, Banknote, BarChart3, Box, CalendarDays, CheckCircle2, ChevronRight, Clock, FileText, Loader2, LogOut, Receipt, Send, ShoppingCart, Truck, User, Wallet, X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { dateFr, errMsg } from '@/lib/immo';
@@ -34,6 +34,8 @@ export default function EquipeMoi() {
     { to: 'conges', icon: CalendarDays, label: 'Mes congés', sub: `${me.balance.remaining} jour${Number(me.balance.remaining) > 1 ? 's' : ''} restant${Number(me.balance.remaining) > 1 ? 's' : ''}` },
     { to: 'demandes', icon: Send, label: 'Mes demandes', sub: pending ? `${pending} en attente` : null },
     { to: 'depenses', icon: Receipt, label: 'Mes dépenses' },
+    // Rapports de l'activité (ventes, stock, dépenses), comme sur l'admin web
+    ...(me.can_work ? [{ to: 'rapports', icon: BarChart3, label: 'Rapports', sub: 'Ventes, sorties de stock, dépenses' }] : []),
     { to: 'heures-sup', icon: Clock, label: 'Heures sup' },
     { to: 'avance', icon: Banknote, label: 'Avance sur salaire', sub: me.advance ? `En cours · ${Number(me.advance.monthly).toLocaleString('fr-FR')} F par mois` : null },
     { to: 'justifier', icon: AlertTriangle, label: 'Justifier une absence' },

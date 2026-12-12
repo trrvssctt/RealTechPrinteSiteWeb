@@ -44,6 +44,12 @@ export async function downloadInvoice(inv: Invoice) {
   downloadBlob(blob, name);
 }
 
+/** Enregistre un fichier : feuille de partage dans l'application, téléchargement sinon. */
+export async function saveBlob(blob: Blob, name: string) {
+  if (isNativeApp()) return openPdfBlob(blob, name);
+  downloadBlob(blob, name);
+}
+
 function downloadBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
