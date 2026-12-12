@@ -19,9 +19,13 @@ export function useActivatePortal(employeeId: string, sendCode: () => Promise<vo
   const start = async () => {
     setBusy(true);
     try {
-      const list = await rhGet<LinkableUser[]>('/linkable-users').catch(() => [] as LinkableUser[]);
+      // Si la liste ne se charge pas, on s'arrête : créer un compte en aveugle
+      // couperait l'historique d'un employé qui en a déjà un
+      const list = await rhGet<LinkableUser[]>('/linkable-users');
       if (list.length) setUsers(list);
       else await sendCode();
+    } catch (e) {
+      toast.error(`Impossible de vérifier les comptes existants : ${errMsg(e)}`);
     } finally {
       setBusy(false);
     }

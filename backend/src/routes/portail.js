@@ -385,11 +385,23 @@ router.post('/upload', wrap(async (req, res) => {
   const image = req.body?.image;
   if (typeof image !== 'string' || !/^data:image\/(png|jpe?g|webp);base64,/.test(image)) return res.status(400).json({ error: 'Photo PNG ou JPG attendue' });
   if (image.length > 7.5 * 1024 * 1024) return res.status(413).json({ error: 'Photo trop lourde (5 Mo au maximum)' });
+  // Variables absentes du .env du serveur : message clair au lieu d'une erreur interne
+  const missing = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'].filter((k) => !process.env[k]);
+  if (missing.length) {
+    console.error('[Cloudinary] Configuration manquante :', missing.join(', '));
+    return res.status(503).json({ error: "Envoi des photos indisponible : le stockage d'images n'est pas configuré sur le serveur. Prévenez le gestionnaire." });
+  }
   const cloudinary = require('../config/cloudinary');
   // Photos de produits (application des employés) rangées à part des pièces RH
   const folder = { produits: 'realtech/produits', recus: 'realtech/recus', livraisons: 'realtech/livraisons' }[req.body?.folder] || 'realtech/rh';
-  const r = await cloudinary.uploader.upload(image, { folder, resource_type: 'image' });
-  res.json({ url: r.secure_url });
+  try {
+    const r = await cloudinary.uploader.upload(image, { folder, resource_type: 'image' });
+    res.json({ url: r.secure_url });
+  } catch (e) {
+    const detail = e.message || e.error?.message || 'erreur inconnue';
+    console.error('[Cloudinary] Envoi refusé (portail) :', detail);
+    res.status(502).json({ error: `La photo n'a pas pu être enregistrée (${detail}). Réessayez.` });
+  }
 }));
 
 // ── Bulletins et contrat ────────────────────────────────────────────────────
