@@ -302,10 +302,55 @@ async function resetPortalCode(id, { send = true } = {}, user) {
   return { code, sent, error };
 }
 
-// Rattache un compte employé existant (connexion par e-mail) à la fiche
-async function linkUser(id, userId) {
-  const { rowCount } = await q('UPDATE app.hr_employees SET user_id = $2 WHERE id = $1 AND deleted_at IS NULL', [id, userId || null]);
-  if (!rowCount) throw new HttpError(404, 'Employé introuvable');
+const STAFF_ROLES = ['employe', 'employé', 'employee', 'staff'];
+
+// Comptes employés existants (ex. ceux de l'admin web) pas encore rattachés à une fiche :
+// les rattacher garde l'historique (ventes, encaissements) au lieu de créer un nouveau compte.
+async function linkableUsers() {
+  const { rows } = await q(
+    `SELECT u.id, u.full_name, u.email, u.last_login_at,
+            (SELECT count(*) FROM app.orders o WHERE o.created_by = u.id)::int AS orders
+       FROM app.users u
+      WHERE u.is_active AND COALESCE(u.status, 'actif') <> 'supprimé'
+        AND u.email NOT LIKE '%@portail.realtech'
+        AND EXISTS (SELECT 1 FROM app.user_roles ur JOIN app.roles r ON r.id = ur.role_id
+                     WHERE ur.user_id = u.id AND lower(r.name) = ANY($1))
+        AND NOT EXISTS (SELECT 1 FROM app.user_roles ur JOIN app.roles r ON r.id = ur.role_id
+                         WHERE ur.user_id = u.id AND lower(r.name) = 'admin')
+        AND NOT EXISTS (SELECT 1 FROM app.hr_employees e WHERE e.user_id = u.id AND e.deleted_at IS NULL)
+      ORDER BY u.full_name NULLS LAST, u.email`,
+    [STAFF_ROLES]
+  );
+  return rows;
+}
+
+// Rattache un compte employé existant à la fiche. Ensuite, « Activer son espace »
+// envoie un code pour ce compte (il remplace son ancien mot de passe web).
+async function linkUser(id, userId, user) {
+  if (!userId) throw bad('Choisissez un compte');
+  const e = await tx(async (c) => {
+    const emp = await getEmployee(id, c);
+    if (emp.user_id) throw new HttpError(409, 'Cette fiche a déjà un compte');
+    if (emp.status === 'SORTI') throw bad("Cet employé a quitté l'entreprise");
+    const { rows } = await Q(c,
+      `SELECT u.id, u.full_name, u.phone,
+              EXISTS (SELECT 1 FROM app.hr_employees e WHERE e.user_id = u.id AND e.deleted_at IS NULL) AS taken,
+              EXISTS (SELECT 1 FROM app.user_roles ur JOIN app.roles r ON r.id = ur.role_id WHERE ur.user_id = u.id AND lower(r.name) = 'admin') AS is_admin,
+              EXISTS (SELECT 1 FROM app.user_roles ur JOIN app.roles r ON r.id = ur.role_id WHERE ur.user_id = u.id AND lower(r.name) = ANY($2)) AS is_staff
+         FROM app.users u
+        WHERE u.id = $1 AND u.is_active AND COALESCE(u.status, 'actif') <> 'supprimé'
+        FOR UPDATE OF u`,
+      [userId, STAFF_ROLES]);
+    const u = rows[0];
+    if (!u) throw new HttpError(404, 'Compte introuvable ou désactivé');
+    if (u.taken) throw new HttpError(409, 'Ce compte est déjà rattaché à une autre fiche');
+    if (u.is_admin || !u.is_staff) throw bad("Seul un compte employé peut être rattaché");
+    await Q(c, 'UPDATE app.hr_employees SET user_id = $2 WHERE id = $1', [id, u.id]);
+    // Le numéro de la fiche devient celui du compte (lien de l'application, WhatsApp)
+    if (!u.phone && emp.phone) await Q(c, 'UPDATE app.users SET phone = $2 WHERE id = $1', [u.id, emp.phone]);
+    return { ...emp, account: u.full_name };
+  });
+  await logActivity({ company: e.company, type: 'hr.portal_link', title: `Compte « ${e.account || 'employé'} » rattaché à ${fullName(e)}`, entityType: 'hr_employee', entityId: id, actor: user?.name });
   return { ok: true };
 }
 
@@ -1044,7 +1089,7 @@ async function runDailyHr() {
 module.exports = {
   HttpError, todayDakar, COMPANY_NAMES, LEAVE_LABELS, OT_LABELS, fullName, monthFr,
   getSettings, saveSettings,
-  listEmployees, getEmployee, employeeDetail, createEmployee, updateEmployee, setEmployeeExit, resetPortalCode, linkUser,
+  listEmployees, getEmployee, employeeDetail, createEmployee, updateEmployee, setEmployeeExit, resetPortalCode, linkUser, linkableUsers,
   listDepartments, createDepartment, deleteDepartment,
   createContract, updateContract, setContractStatus, renewContract, contractCtx, activeContract,
   clockIn, clockOut, setAttendance, deleteAttendance, attendanceBoard,

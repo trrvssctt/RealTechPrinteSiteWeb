@@ -18,6 +18,7 @@ import { Avatar, CompanyTag, Field, Kpi, ReasonDialog, StatusPill } from '@/comp
 import EmployeeDialog from '@/components/rh/EmployeeDialog';
 import ContractDialog, { type ContractMode } from '@/components/rh/ContractDialog';
 import EntryDialog, { type EntryKind } from '@/components/rh/EntryDialogs';
+import { useActivatePortal } from '@/components/rh/LinkAccount';
 
 function Info({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -67,6 +68,9 @@ export default function RhEmployeDetail() {
     }
   };
 
+  // Activation : proposer d'abord un compte existant (garde l'historique des ventes)
+  const activation = useActivatePortal(id, portalCode, load);
+
   const reactivate = async (c: Contract) => {
     try {
       await rhSend('POST', `/contracts/${c.id}/reactivate`, {});
@@ -86,6 +90,7 @@ export default function RhEmployeDetail() {
 
   return (
     <div>
+      {activation.dialog}
       <Link to="/admin/rh/employes" className="mb-3 inline-flex items-center gap-1 text-sm text-gray-600 no-underline hover:text-gray-900"><ArrowLeft className="h-4 w-4" />Employés</Link>
 
       <div className="mb-6 flex flex-col gap-4 rounded-xl border bg-white p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between">
@@ -103,7 +108,7 @@ export default function RhEmployeDetail() {
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setEditing(true)}><Pencil className="mr-2 h-4 w-4" />Modifier</Button>
           {d.status !== 'SORTI' && (
-            <Button variant="outline" onClick={portalCode} disabled={busy}>
+            <Button variant="outline" onClick={d.portal.active ? portalCode : activation.start} disabled={busy || activation.busy}>
               <KeyRound className="mr-2 h-4 w-4" />{d.portal.active ? 'Nouveau code' : 'Activer son espace'}
             </Button>
           )}

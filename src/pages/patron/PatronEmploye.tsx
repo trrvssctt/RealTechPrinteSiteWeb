@@ -10,6 +10,7 @@ import {
 } from '@/lib/rh';
 import { Field, ReasonDialog, StatusPill } from '@/components/rh/RhUi';
 import ContractDialog from '@/components/rh/ContractDialog';
+import { useActivatePortal } from '@/components/rh/LinkAccount';
 import { Card, CardTitle, Muted } from './PatronLayout';
 import { StatusChip, ini } from './PatronRh';
 
@@ -32,6 +33,12 @@ export default function PatronEmploye() {
 
   const load = useCallback(() => { rhGet<EmployeeDetail>(`/employees/${id}`).then(setD).catch((e) => toast.error(errMsg(e))); }, [id]);
   useEffect(load, [load]);
+  const portal = async () => {
+    setBusy(true);
+    try { setCode(await rhSend('POST', `/employees/${id}/portal-code`, {})); load(); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
+  };
+  // Activation : proposer d'abord un compte existant (garde l'historique des ventes)
+  const activation = useActivatePortal(id, portal, load);
 
   if (!d) return <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-gray-400" /></div>;
   const c = d.contract;
@@ -39,10 +46,6 @@ export default function PatronEmploye() {
   const wa = d.phone.replace(/\D/g, '');
   const todayStatus = d.attendance.find((a) => a.day === todayDakar());
 
-  const portal = async () => {
-    setBusy(true);
-    try { setCode(await rhSend('POST', `/employees/${d.id}/portal-code`, {})); load(); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
-  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -98,8 +101,8 @@ export default function PatronEmploye() {
             <Row label="Espace employé" value={d.portal.active ? 'Activé' : 'Non activé'} />
           </Card>
           {d.status !== 'SORTI' && (
-            <button onClick={portal} disabled={busy} className="flex h-11 items-center justify-center gap-2 rounded-xl border border-[#E4E7EC] bg-white text-sm font-semibold">
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}{d.portal.active ? 'Envoyer un nouveau code' : "Activer son espace employé"}
+            <button onClick={d.portal.active ? portal : activation.start} disabled={busy || activation.busy} className="flex h-11 items-center justify-center gap-2 rounded-xl border border-[#E4E7EC] bg-white text-sm font-semibold">
+              {busy || activation.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}{d.portal.active ? 'Envoyer un nouveau code' : "Activer son espace employé"}
             </button>
           )}
         </>
@@ -177,6 +180,7 @@ export default function PatronEmploye() {
         <Field label="Date d'effet"><Input type="date" value={effective} onChange={(e) => setEffective(e.target.value)} /></Field>
         <Field label="Tapez RÉSILIER pour confirmer"><Input value={confirmWord} onChange={(e) => setConfirmWord(e.target.value)} /></Field>
       </ReasonDialog>
+      {activation.dialog}
       {code && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4" onClick={() => setCode(null)}>
           <div className="w-full max-w-md rounded-2xl bg-white p-5 text-center" onClick={(e) => e.stopPropagation()}>

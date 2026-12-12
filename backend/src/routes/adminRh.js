@@ -69,6 +69,8 @@ router.post('/employees/:id/portal-code', wrap(async (req, res) => {
 }));
 
 // ── Contrats ────────────────────────────────────────────────────────────────
+router.get('/linkable-users', wrap(async (req, res) => res.json({ data: await hr.linkableUsers() })));
+router.post('/employees/:id/link-user', wrap(async (req, res) => res.json({ data: await hr.linkUser(req.params.id, req.body?.user_id, req.user) })));
 router.post('/employees/:id/contracts', wrap(async (req, res) => res.status(201).json({ data: await hr.createContract(req.params.id, req.body || {}, req.user) })));
 router.patch('/contracts/:id', wrap(async (req, res) => res.json({ data: await hr.updateContract(req.params.id, req.body || {}, req.user) })));
 router.post('/contracts/:id/:action(suspend|reactivate|terminate)', wrap(async (req, res) => {
