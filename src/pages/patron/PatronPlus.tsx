@@ -155,12 +155,15 @@ export default function PatronPlus() {
         )}
       </Card>
 
-      <Card>
-        <a href="/admin" className="flex items-center gap-2 text-sm font-semibold text-[#101828] no-underline">
-          <ExternalLink className="h-4 w-4 text-[#5B6472]" /> Ouvrir l'administration complète
-        </a>
-        <Muted>La saisie (produits, baux, locataires, paramètres) se fait sur l'administration web.</Muted>
-      </Card>
+      {/* L'administration web est réservée au gestionnaire (super admin) */}
+      {me?.web_admin !== false && (
+        <Card>
+          <a href="/admin" className="flex items-center gap-2 text-sm font-semibold text-[#101828] no-underline">
+            <ExternalLink className="h-4 w-4 text-[#5B6472]" /> Ouvrir l'administration complète
+          </a>
+          <Muted>La saisie (produits, baux, locataires, paramètres) se fait sur l'administration web.</Muted>
+        </Card>
+      )}
 
       <button onClick={logout} className="flex items-center justify-center gap-2 rounded-xl border border-[#FECDCA] bg-white py-3 text-sm font-semibold text-[#B42318]">
         <LogOut className="h-4 w-4" /> Déconnexion

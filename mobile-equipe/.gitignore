@@ -1,0 +1,8 @@
+node_modules/
+# Fichier Firebase de l'application et clés de signature : jamais dans le dépôt public
+android/app/google-services.json
+*.jks
+*.keystore
+keystore.properties
+# APK compilés : déposés sur le serveur (backend/downloads), jamais dans git
+*.apk

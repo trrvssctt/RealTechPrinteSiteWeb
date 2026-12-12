@@ -99,7 +99,9 @@ const AdminLogin = () => {
         });
         // Retour à la page demandée (ex. l'application patron /patron)
         const next = new URLSearchParams(window.location.search).get("next") || "";
-        const target = /^\/(patron|admin)(\/|$)/.test(next) ? next : "/admin";
+        // Hors gestionnaire (super admin), l'administration web est fermée : le patron va sur son application
+        const home = meData.user?.web_admin === false ? "/patron" : "/admin";
+        const target = /^\/(patron|admin)(\/|$)/.test(next) ? next : home;
         setTimeout(() => navigate(target), 800);
       } else if (roles.includes("employe") || roles.includes("employé") || roles.includes("employee") || roles.includes("staff")) {
         // Keep token for employee sessions and redirect to the employee dashboard

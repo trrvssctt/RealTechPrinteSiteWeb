@@ -1,6 +1,7 @@
 const db = require('../config/db');
 const bcrypt = require('bcrypt');
 const { randomUUID } = require('crypto');
+const { webAccess } = require('../services/webAccess');
 
 const saltRounds = 12;
 
@@ -189,7 +190,7 @@ exports.me = async (req, res, next) => {
         [req.user.id]
       );
       if (!rows[0]) return res.status(404).json({ error: 'user not found' });
-      return res.json({ user: rows[0] });
+      return res.json({ user: { ...rows[0], ...(await webAccess(rows[0].id, rows[0].roles)) } });
     }
 
     const auth = req.headers.authorization;
@@ -215,7 +216,7 @@ exports.me = async (req, res, next) => {
     );
 
     if (!rows[0]) return res.status(401).json({ error: 'session invalide ou expirée' });
-    res.json({ user: rows[0] });
+    res.json({ user: { ...rows[0], ...(await webAccess(rows[0].id, rows[0].roles)) } });
   } catch (err) {
     next(err);
   }

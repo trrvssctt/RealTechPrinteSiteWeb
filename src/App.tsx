@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from "react-router-dom";
 import { CartProvider } from "@/contexts/CartContext";
 import { Analytics } from "@/components/Analytics";
 import Header from "@/components/layout/Header";
@@ -33,7 +33,8 @@ import AdminUsers from "./pages/admin/Users";
 import Roles from "./pages/admin/Roles";
 import AdminLogin from "./pages/admin/AdminLogin";
 import EmployeeLogin from "./pages/admin/EmployeeLogin";
-import DashboardEmployer from "./pages/admin/DashboardEmployer";
+import AccesReserve from "./pages/admin/AccesReserve";
+import AppDownload from "./pages/AppDownload";
 import Clients from "./pages/admin/Clients";
 import UserDetail from "./pages/admin/UserDetail";
 import ClientDetail from "./pages/admin/ClientDetail";
@@ -75,9 +76,6 @@ import RhValidations from "./pages/admin/rh/RhValidations";
 import RhPaie from "./pages/admin/rh/RhPaie";
 import RhAvances from "./pages/admin/rh/RhAvances";
 import RhParametres from "./pages/admin/rh/RhParametres";
-import PortailLogin from "./pages/portail/PortailLogin";
-import PortailLayout from "./pages/portail/PortailLayout";
-import PortailAccueil from "./pages/portail/PortailAccueil";
 import PortailConges from "./pages/portail/PortailConges";
 import PortailJustifier from "./pages/portail/PortailJustifier";
 import PortailHeuresSup from "./pages/portail/PortailHeuresSup";
@@ -125,6 +123,15 @@ import PatronAchats, { PatronFournisseur } from "./pages/patron/PatronAchats";
 import { PatronBon, PatronBonNew, PatronReception } from "./pages/patron/PatronBon";
 import FunnelPromo from "./pages/promo/FunnelPromo";
 import FunnelOrder from "./pages/promo/FunnelOrder";
+
+
+// /portail/conges → /equipe/moi/conges, etc. (pages identiques dans l'application)
+const PORTAIL_PAGES = ['conges', 'justifier', 'heures-sup', 'avance', 'bulletins', 'documents', 'profil', 'demandes'];
+const PortailVersEquipe = () => {
+  const { page = '' } = useParams();
+  const { search } = useLocation();
+  return <Navigate to={PORTAIL_PAGES.includes(page) ? `/equipe/moi/${page}${search}` : '/equipe'} replace />;
+};
 
 const queryClient = new QueryClient();
 
@@ -269,7 +276,9 @@ const App = () => (
             {/* Admin login (public) */}
             <Route path="/admin/sama_page_de_connection" element={<AdminLogin />} />
             <Route path="/admin/employe_login" element={<EmployeeLogin />} />
-            <Route path="/admin/employe" element={<DashboardEmployer />} />
+            {/* W12 : l'administration web est réservée au gestionnaire */}
+            <Route path="/admin/employe" element={<AccesReserve />} />
+            <Route path="/application" element={<AppDownload />} />
             
 
 
@@ -331,18 +340,10 @@ const App = () => (
             </Route>
 
             {/* Portail employé : connexion par téléphone + code personnel */}
-            <Route path="/portail/connexion" element={<PortailLogin />} />
-            <Route path="/portail" element={<PortailLayout />}>
-              <Route index element={<PortailAccueil />} />
-              <Route path="conges" element={<PortailConges />} />
-              <Route path="justifier" element={<PortailJustifier />} />
-              <Route path="heures-sup" element={<PortailHeuresSup />} />
-              <Route path="avance" element={<PortailAvance />} />
-              <Route path="bulletins" element={<PortailBulletins />} />
-              <Route path="documents" element={<PortailDocuments />} />
-              <Route path="profil" element={<PortailProfil />} />
-              <Route path="demandes" element={<PortailDemandes />} />
-            </Route>
+            {/* Ancien portail employé : tout est dans l'application (/equipe), les anciens liens y mènent */}
+            <Route path="/portail/connexion" element={<Navigate to="/equipe/connexion" replace />} />
+            <Route path="/portail" element={<Navigate to="/equipe" replace />} />
+            <Route path="/portail/:page" element={<PortailVersEquipe />} />
 
             {/* Application des employés : connexion par téléphone + code, puis code de déverrouillage */}
             <Route path="/equipe/connexion" element={<EquipeLogin />} />

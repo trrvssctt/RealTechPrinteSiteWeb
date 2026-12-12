@@ -28,7 +28,8 @@ Accès réservé aux comptes **admin**. Les employés sont renvoyés vers leur e
 cd mobile
 npm install
 export ANDROID_HOME=$HOME/Android/Sdk
-export JAVA_HOME=/snap/android-studio/current/jbr   # JDK complet (le Java système n'a pas javac)
+# Un JDK 17 ou 21 complet : le Java système n'a pas javac, celui d'Android Studio (Java 25) est trop récent pour Gradle 8.11
+export JAVA_HOME=$HOME/.gradle/jdks/eclipse_adoptium-21-amd64-linux.2
 npm run apk
 # → android/app/build/outputs/apk/debug/app-debug.apk
 ```

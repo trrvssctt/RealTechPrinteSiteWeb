@@ -1,4 +1,5 @@
-import { Link, Outlet, useLocation } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
+import AccesReserve from "@/pages/admin/AccesReserve";
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { Button } from "@/components/ui/button";
@@ -140,6 +141,11 @@ const AdminLayout = ({ children }: { children?: any }) => {
     window.location.href = '/admin/sama_page_de_connection';
     return null;
   }
+
+  // W12 : l'administration web est réservée au gestionnaire (super admin).
+  // Le patron a son application (/patron), les employés l'application RealTech.
+  if (!isAdmin && isEmployee) return <AccesReserve user={user} />;
+  if (user?.web_admin === false) return <Navigate to="/patron" replace />;
 
   const navItems = [
     { path: "/admin", icon: LayoutDashboard, label: "Tableau de bord", badge: null },

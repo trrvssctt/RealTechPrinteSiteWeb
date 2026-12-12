@@ -13,6 +13,9 @@ const hrTypes = { getTypeParser: (oid, f) => (oid === 1082 ? (v) => v : pgTypes.
 const Q = (client, text, values) => client.query({ text, values, types: hrTypes });
 const q = (text, values) => Q(pool, text, values);
 
+// Page de téléchargement de l'application des employés (routes/appDownload.js)
+const appPageUrl = () => `${(process.env.PUBLIC_SITE_URL || (process.env.FRONTEND_ORIGINS || process.env.FRONTEND_ORIGIN || '').split(',')[0] || 'https://realtechprint.com').trim().replace(/\/$/, '')}/application`;
+
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
@@ -284,11 +287,11 @@ async function resetPortalCode(id, { send = true } = {}, user) {
     try {
       await whatsapp.sendText(e.phone, [
         `Bonjour ${e.first_name},`,
-        `Votre espace employé ${COMPANY_NAMES[e.company]} est prêt.`,
-        `• Adresse : ${process.env.PORTAL_URL || 'https://realtechprint.com/portail'}`,
+        `Votre espace employé ${COMPANY_NAMES[e.company]} est prêt, dans l'application RealTech.`,
+        `• Télécharger l'application : ${appPageUrl()}`,
         `• Numéro : ${e.phone}`,
         `• Code personnel : *${code}*`,
-        'Gardez ce code pour vous. Vous pourrez le changer dans « Mon profil ».',
+        'Gardez ce code pour vous. Vous pourrez le changer dans « Moi › Mon profil ».',
       ].join('\n'));
       sent = true;
     } catch (err) {

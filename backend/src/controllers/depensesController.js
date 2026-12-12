@@ -2,8 +2,9 @@
  * Controller Dépenses
  *
  * Règles anti-fraude :
- * - Employé : peut seulement CRÉER une dépense (lecture seule ensuite)
- * - Toute dépense créée est validée automatiquement (validated_by = créateur)
+ * - Web : seul un admin crée une dépense, validée automatiquement (validated_by = créateur)
+ * - Employé : il saisit ses dépenses dans l'application, en attente du patron
+ *   (routes/portailDepenses.js) ; ici il ne fait que lire
  * - Admin : peut ANNULER ; jamais de suppression définitive
  * - Chaque dépense est horodatée et liée à son créateur (immuable)
  */

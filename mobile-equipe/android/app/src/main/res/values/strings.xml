@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">RealTech</string>
+    <string name="title_activity_main">RealTech</string>
+    <string name="package_name">com.realtech.equipe</string>
+    <string name="custom_url_scheme">com.realtech.equipe</string>
+</resources>

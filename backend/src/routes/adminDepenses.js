@@ -9,8 +9,9 @@ const ctrl                  = require('../controllers/depensesController');
 router.get('/',              adminOrEmployeeAuth, ctrl.list);
 router.get('/categories',    adminOrEmployeeAuth, ctrl.getCategories);
 
-// Création (admin + employé) — immuable après création
-router.post('/',             adminOrEmployeeAuth, ctrl.create);
+// Création (admin) — immuable après création. Les employés saisissent leurs
+// dépenses dans l'application (/api/portail/work/expenses) : elles attendent le patron.
+router.post('/',             adminAuth, ctrl.create);
 
 // Actions admin uniquement (pas de suppression définitive)
 router.patch('/:id/valider', adminAuth, ctrl.valider);

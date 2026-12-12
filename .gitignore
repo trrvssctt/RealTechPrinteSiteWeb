@@ -8,6 +8,8 @@ identifiant_mail.txt
 
 # Session WhatsApp du rapport de 22 h (clés de l'appareil lié) — jamais dans git
 backend/wa-session/
+# APK de l'application des employés, déposé sur le serveur (servi par /api/app/equipe.apk)
+backend/downloads/
 
 # Fichiers générés
 dist/

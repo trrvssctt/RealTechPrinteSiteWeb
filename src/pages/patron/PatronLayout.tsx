@@ -9,7 +9,7 @@ import { achatsGet } from '@/lib/achats';
 import { setupBackButton, setupPush, setupStatusBar } from '@/lib/native';
 import logoRealtech from '../../../assets/logo_realtech.png';
 
-type Me = { id: string; name: string | null; email: string; roles: string[] };
+type Me = { id: string; name: string | null; email: string; roles: string[]; web_admin?: boolean };
 export type PatronCtx = { me: Me; unread: number; refreshUnread: () => void; pending: number; refreshPending: () => void };
 export const usePatron = () => useOutletContext<PatronCtx>();
 
